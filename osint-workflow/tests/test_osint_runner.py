@@ -1605,3 +1605,36 @@ class TestManualNotes(unittest.TestCase):
         argv = scan.build_argv({"phones": ["+33612345678"], "notes": "vu a la main"}, out)
         self.assertIn("--notes-file", argv)
         self.assertEqual((out / "constatations.txt").read_text(encoding="utf-8"), "vu a la main")
+
+
+class TestWebAuth(unittest.TestCase):
+    def setUp(self):
+        import web_auth
+        self.auth = web_auth
+        patcher = patch.dict("os.environ", {"OSINT_ACCESS_KEY": "secret-code"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_code_and_tokens(self):
+        a = self.auth
+        self.assertTrue(a.check_code("secret-code"))
+        self.assertFalse(a.check_code("wrong"))
+        tok = a.make_token()
+        self.assertTrue(a.valid_token(tok))
+        exp, sig = tok.split(".")
+        self.assertFalse(a.valid_token(f"{int(exp) + 10}.{sig}"))
+        self.assertFalse(a.valid_token(a.make_token(now=1)))
+        self.assertFalse(a.valid_token("garbage"))
+
+    def test_is_authorized_header_or_cookie(self):
+        a = self.auth
+        self.assertTrue(a.is_authorized({"X-Access-Key": "secret-code"}))
+        self.assertFalse(a.is_authorized({"X-Access-Key": "nope"}))
+        self.assertTrue(a.is_authorized({"Cookie": f"other=1; {a.COOKIE}={a.make_token()}"}))
+        self.assertFalse(a.is_authorized({"Cookie": f"{a.COOKIE}=1.abc"}))
+        self.assertFalse(a.is_authorized({}))
+
+    def test_no_secret_refuses_everything(self):
+        with patch.dict("os.environ", {"OSINT_ACCESS_KEY": ""}):
+            self.assertFalse(self.auth.check_code(""))
+            self.assertFalse(self.auth.valid_token(self.auth.make_token()))

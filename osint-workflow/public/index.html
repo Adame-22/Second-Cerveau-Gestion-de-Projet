@@ -48,6 +48,8 @@
   #report blockquote { margin: 10px 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--code); }
   #report a { color: var(--accent); }
   .hidden { display: none; }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .login { max-width: 420px; }
   @media print {
     body { background: #fff; color: #000; } .no-print { display: none !important; }
     .panel { border: 0; padding: 0; } #report a { color: #000; }
@@ -57,12 +59,20 @@
 <body>
 <main>
   <div class="no-print">
-    <h1>Audit d'exposition OSINT</h1>
+    <div class="top">
+      <h1>Audit d'exposition OSINT</h1>
+      <button id="logout" class="secondary hidden" type="button">Se déconnecter</button>
+    </div>
     <p class="sub">Uniquement avec l'accord écrit de la personne concernée. Aucune donnée n'est conservée sur le serveur : le rapport n'existe que dans ce navigateur.</p>
 
-    <form id="form" class="panel" autocomplete="off">
-      <label for="key">Clé d'accès</label>
-      <input id="key" type="password" required>
+    <form id="login-form" class="panel login hidden">
+      <label for="code">Code d'accès</label>
+      <input id="code" type="password" autocomplete="current-password" required>
+      <div class="actions"><button id="login-go" type="submit">Se connecter</button></div>
+      <div id="login-status" class="status" role="status"></div>
+    </form>
+
+    <form id="form" class="panel hidden" autocomplete="off">
 
       <div class="grid">
         <div>
@@ -118,7 +128,54 @@
   const $ = (id) => document.getElementById(id);
   let last = null;
 
-  try { $("key").value = localStorage.getItem("osint_key") || ""; } catch (e) {}
+  try { localStorage.removeItem("osint_key"); } catch (e) {}
+
+  function showApp(on, msg) {
+    $("login-form").classList.toggle("hidden", on);
+    $("form").classList.toggle("hidden", !on);
+    $("logout").classList.toggle("hidden", !on);
+    if (!on) {
+      $("result").classList.add("hidden");
+      $("login-status").className = msg ? "status error" : "status";
+      $("login-status").textContent = msg || "";
+      $("code").focus();
+    }
+  }
+
+  fetch("/api/login", { credentials: "same-origin" })
+    .then(r => showApp(r.ok))
+    .catch(() => showApp(false, "Serveur injoignable."));
+
+  $("login-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    $("login-go").disabled = true;
+    try {
+      const res = await fetch("/api/login", {
+        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: $("code").value }),
+      });
+      $("code").value = "";
+      if (res.ok) showApp(true);
+      else showApp(false, res.status === 401 ? "Code incorrect." : `Erreur ${res.status}`);
+    } catch (e) {
+      showApp(false, "Erreur réseau.");
+    } finally {
+      $("login-go").disabled = false;
+    }
+  });
+
+  $("logout").onclick = async () => {
+    try {
+      await fetch("/api/login", {
+        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ logout: true }),
+      });
+    } catch (e) {}
+    last = null;
+    $("report").innerHTML = "";
+    $("status").textContent = "";
+    showApp(false);
+  };
 
   const lines = (id) => $(id).value.split(/[\n,]/).map(s => s.trim()).filter(Boolean);
 
@@ -155,8 +212,6 @@
 
   $("form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    const key = $("key").value.trim();
-    try { localStorage.setItem("osint_key", key); } catch (e) {}
     const payload = {
       mandat: $("mandat").value.trim(), nom: $("nom").value.trim(),
       emails: lines("emails"), usernames: lines("usernames"), phones: lines("phones"),
@@ -173,11 +228,15 @@
     }, 1000);
     try {
       const res = await fetch("/api/scan", {
-        method: "POST", headers: { "Content-Type": "application/json", "X-Access-Key": key },
+        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       let body = {};
       try { body = await res.json(); } catch (e) {}
+      if (res.status === 401) {
+        showApp(false, "Session expirée : reconnecte-toi.");
+        return;
+      }
       if (!res.ok) {
         const msg = res.status === 504 ? "Délai de 5 minutes dépassé : relancez sans l'analyse approfondie ou avec moins d'identifiants."
                   : (body.error || `Erreur ${res.status}`);

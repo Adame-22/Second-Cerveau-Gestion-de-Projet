@@ -2,7 +2,6 @@
 
 import base64
 import contextlib
-import hmac
 import io
 import json
 import os
@@ -14,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import osint_runner as runner  # noqa: E402
+import web_auth  # noqa: E402
 
 MAX_BODY = 40_000
 MAX_ITEMS = 5
@@ -80,11 +80,6 @@ def run_scan(payload):
         shutil.rmtree(out_dir, ignore_errors=True)
 
 
-def authorized(key):
-    expected = os.environ.get("OSINT_ACCESS_KEY", "")
-    return bool(expected) and hmac.compare_digest(key.encode(), expected.encode())
-
-
 class handler(BaseHTTPRequestHandler):
     def _send(self, status, body):
         raw = json.dumps(body, ensure_ascii=False).encode("utf-8")
@@ -96,13 +91,13 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def do_GET(self):
-        if not authorized(self.headers.get("X-Access-Key", "")):
-            return self._send(401, {"error": "Cle d'acces invalide."})
+        if not web_auth.is_authorized(self.headers):
+            return self._send(401, {"error": "Non connecte."})
         return self._send(200, {"ok": True})
 
     def do_POST(self):
-        if not authorized(self.headers.get("X-Access-Key", "")):
-            return self._send(401, {"error": "Cle d'acces invalide."})
+        if not web_auth.is_authorized(self.headers):
+            return self._send(401, {"error": "Non connecte."})
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0 or length > MAX_BODY:
             return self._send(400, {"error": "Requete invalide."})
