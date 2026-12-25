@@ -1638,3 +1638,19 @@ class TestWebAuth(unittest.TestCase):
         with patch.dict("os.environ", {"OSINT_ACCESS_KEY": ""}):
             self.assertFalse(self.auth.check_code(""))
             self.assertFalse(self.auth.valid_token(self.auth.make_token()))
+
+
+class TestNameOnly(unittest.TestCase):
+    def test_parse_name_only_ok_nothing_refused(self):
+        self.assertEqual(runner.parse_args(["--nom", "Jean Test"]).nom, "Jean Test")
+        with self.assertRaises(SystemExit):
+            runner.parse_args([])
+
+    def test_api_names_the_bad_identifier(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
+        import scan
+        with self.assertRaises(ValueError) as ctx:
+            scan.build_argv({"usernames": ["jean dupont"]}, Path(tempfile.mkdtemp()))
+        self.assertIn("jean dupont", str(ctx.exception))
+        argv = scan.build_argv({"nom": "Jean Test"}, Path(tempfile.mkdtemp()))
+        self.assertIn("--nom", argv)

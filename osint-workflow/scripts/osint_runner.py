@@ -2594,8 +2594,8 @@ def render_report(opts, runs, findings, started, breaches, companies, phone_info
         out.append("|---|---|---|---|---|---|")
         for pi in phone_infos:
             out.append(f"| {cell(pi.number)} | {'oui' if pi.valid else 'non'} | {cell(pi.country)} | {cell(pi.carrier)} | {cell(pi.line_type)} | {cell(pi.region)} |")
-    else:
-        out += ["", S("Analyse des numeros de telephone"), "", "Aucun numero fourni."]
+    elif opts.phone:
+        out += ["", S("Analyse des numeros de telephone"), "", "Numero(s) non analysable(s) (module desactive ou erreur)."]
 
     # --- Breaches ---
     if breaches:
@@ -2609,8 +2609,10 @@ def render_report(opts, runs, findings, started, breaches, companies, phone_info
             out.append(f"| {cell(b.email)} | {cell(b.breach_name)} | {cell(b.breach_date)} | {cell(types)} |")
         out.append("")
         out.append("**Risques :** mots de passe potentiellement compromis, vol d'identite, usurpation, phishing cible.")
-    else:
+    elif opts.email:
         out += ["", S("Fuites de donnees"), "", "Aucune fuite connue trouvee (via les sources gratuites interrogees)."]
+    else:
+        out += ["", S("Fuites de donnees"), "", "Aucun email fourni : la presence dans des fuites de donnees n'a pas ete verifiee."]
 
     # --- Companies ---
     if companies:
@@ -2670,7 +2672,7 @@ def render_report(opts, runs, findings, started, breaches, companies, phone_info
                 out.append(f"| Emails WHOIS | {cell(', '.join(w['emails_in_whois']))} |")
             out.append("")
             out.append("**Risque :** un domaine personnel peut exposer le nom, l'adresse et le telephone du proprietaire via WHOIS.")
-    else:
+    elif opts.email:
         out += ["", S("Domaines email (WHOIS)"), "", "Emails heberges sur des fournisseurs publics (aucun domaine personnel detecte)."]
 
     # --- Email reputation ---
@@ -2688,16 +2690,17 @@ def render_report(opts, runs, findings, started, breaches, companies, phone_info
             )
         out.append("")
         out.append("**Risque :** un email avec une mauvaise reputation ou marque comme suspect peut etre cible par des campagnes de phishing.")
-    else:
+    elif opts.email:
         out += ["", S("Reputation des emails"), "", "Reputation non disponible (API emailrep.io non joignable ou module desactive)."]
 
     # --- Tool scan details ---
-    out += ["", S("Detail des scans"), ""]
-    out.append("| Outil | Identifiant | Etat | Comptes | Couverture |")
-    out.append("|---|---|---|---|---|")
-    for run in runs:
-        etat = "OK" if run.ok else "ECHEC"
-        out.append(f"| {run.tool} | {cell(run.identifier)} | {etat} | {len(run.findings)} | {cell(run.note)} |")
+    if runs:
+        out += ["", S("Detail des scans"), ""]
+        out.append("| Outil | Identifiant | Etat | Comptes | Couverture |")
+        out.append("|---|---|---|---|---|")
+        for run in runs:
+            etat = "OK" if run.ok else "ECHEC"
+            out.append(f"| {run.tool} | {cell(run.identifier)} | {etat} | {len(run.findings)} | {cell(run.note)} |")
 
     # --- Accounts found ---
     if by_kind["username"]:
@@ -3335,8 +3338,8 @@ def parse_args(argv=None):
     if opts.pdf is None:
         opts.pdf = CONFIG.get("export_pdf", False)
 
-    if not opts.email and not opts.username and not opts.phone:
-        parser.error("il faut au moins un --email, --username ou --phone")
+    if not opts.email and not opts.username and not opts.phone and not (opts.nom or "").strip():
+        parser.error("il faut au moins un --nom, --email, --username ou --phone")
     for email in opts.email:
         if not EMAIL_RE.match(email):
             parser.error(f"email invalide : {email}")
