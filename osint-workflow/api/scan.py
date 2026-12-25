@@ -41,8 +41,13 @@ def build_argv(payload, out_dir):
     if nom:
         argv += ["--nom", nom]
     targets = 0
-    for flag, key in (("--email", "emails"), ("--username", "usernames"), ("--phone", "phones")):
+    checks = (("--email", "emails", runner.EMAIL_RE, "Email invalide"),
+              ("--username", "usernames", runner.USERNAME_RE, "Pseudo invalide (lettres, chiffres, . _ - ; sans espace)"),
+              ("--phone", "phones", runner.PHONE_RE, "Telephone invalide (format +33...)"))
+    for flag, key, pattern, label in checks:
         for value in _list(payload.get(key)):
+            if not pattern.match(value):
+                raise ValueError(f"{label} : {value}")
             argv += [flag, value]
             targets += 1
     if not targets and not nom:
