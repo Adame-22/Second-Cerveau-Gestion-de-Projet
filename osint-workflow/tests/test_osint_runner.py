@@ -71,10 +71,13 @@ class ParsersTest(unittest.TestCase):
 
 
 class ArgsTest(unittest.TestCase):
-    def test_rejects_option_like_username_and_missing_mandat(self):
-        for argv in (["--mandat", "M1", "-u", "-a"], ["--mandat", "M1", "-e", "pas-un-email"], ["-u", "bob"]):
+    def test_rejects_option_like_username(self):
+        for argv in (["--mandat", "M1", "-u", "-a"], ["--mandat", "M1", "-e", "pas-un-email"]):
             with self.assertRaises(SystemExit):
                 runner.parse_args(argv)
+
+    def test_mandat_optional_gets_auto_reference(self):
+        self.assertTrue(runner.parse_args(["-u", "bob"]).mandat.startswith("AUDIT-"))
 
     def test_accepts_repeated_identifiers(self):
         opts = runner.parse_args(["-m", "M1", "-u", "bob", "-u", "bob_2", "-e", "a.b+c@mail.fr"])
@@ -1599,6 +1602,6 @@ class TestManualNotes(unittest.TestCase):
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
         import scan
         out = Path(tempfile.mkdtemp())
-        argv = scan.build_argv({"mandat": "M", "phones": ["+33612345678"], "consent": True, "notes": "vu a la main"}, out)
+        argv = scan.build_argv({"phones": ["+33612345678"], "notes": "vu a la main"}, out)
         self.assertIn("--notes-file", argv)
         self.assertEqual((out / "constatations.txt").read_text(encoding="utf-8"), "vu a la main")

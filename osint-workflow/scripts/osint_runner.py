@@ -2437,7 +2437,7 @@ def render_report(opts, runs, findings, started, breaches, companies, phone_info
         "# Rapport d'investigation OSINT",
         "",
         f"- **Date :** {started.strftime('%d/%m/%Y %H:%M')}",
-        f"- **Mandat / autorisation :** {opts.mandat}",
+        f"- **Reference :** {opts.mandat}",
     ]
     if opts.nom:
         out.append(f"- **Personne concernee :** {opts.nom}")
@@ -3282,7 +3282,7 @@ def render_report(opts, runs, findings, started, breaches, companies, phone_info
         "- **Diffusion** : toute diffusion a des tiers non autorises est interdite.",
         "- **Droit d'acces** : la personne concernee peut demander une copie ou la suppression de ce rapport (RGPD art. 15 et 17).",
         "",
-        f"*Rapport genere automatiquement le {started.strftime('%d/%m/%Y a %H:%M')} — Mandat {opts.mandat}*",
+        f"*Rapport genere automatiquement le {started.strftime('%d/%m/%Y a %H:%M')} — Reference {opts.mandat}*",
         "",
     ]
     return "\n".join(out)
@@ -3294,8 +3294,8 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         description="Audit d'exposition numerique complet : comptes, fuites, entreprises, telephone, WHOIS."
     )
-    parser.add_argument("--mandat", "-m", required=True,
-                        help="Reference de l'accord ecrit de la personne concernee")
+    parser.add_argument("--mandat", "-m", default="",
+                        help="Reference de l'audit (facultatif, generee automatiquement si absente)")
     parser.add_argument("--email", "-e", action="append", default=[], help="Email a analyser (repetable)")
     parser.add_argument("--username", "-u", action="append", default=[], help="Pseudo a analyser (repetable)")
     parser.add_argument("--phone", "-p", action="append", default=[], help="Numero de telephone (repetable)")
@@ -3326,6 +3326,8 @@ def parse_args(argv=None):
     parser.add_argument("--xlsx", action="store_true",
                         help="Generer un export Excel (.xlsx) en plus du CSV (necessite openpyxl)")
     opts = parser.parse_args(argv)
+    if not opts.mandat.strip():
+        opts.mandat = datetime.now().strftime("AUDIT-%Y%m%d-%H%M%S")
 
     if opts.config:
         global CONFIG

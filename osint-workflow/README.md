@@ -40,7 +40,7 @@ venv\Scripts\pip install -r requirements-cli.txt
 
 | Option | Role |
 |---|---|
-| `--mandat`, `-m` | Obligatoire. Reference de l'accord ecrit de la personne concernee |
+| `--mandat`, `-m` | Facultatif. Reference de l'audit (generee automatiquement si absente) |
 | `--email`, `-e` | Email a analyser (repetable) |
 | `--username`, `-u` | Pseudo a analyser (repetable) |
 | `--phone`, `-p` | Numero de telephone (repetable, format international recommande) |
