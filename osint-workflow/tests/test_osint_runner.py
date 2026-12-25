@@ -1654,3 +1654,46 @@ class TestNameOnly(unittest.TestCase):
         self.assertIn("jean dupont", str(ctx.exception))
         argv = scan.build_argv({"nom": "Jean Test"}, Path(tempfile.mkdtemp()))
         self.assertIn("--nom", argv)
+
+
+class TestAddress(unittest.TestCase):
+    GEO = {"label": "2 Quai du Marechal Joffre 77000 Melun", "name": "2 Quai du Marechal Joffre",
+           "postcode": "77000", "city": "Melun", "lat": 48.53, "lon": 2.65}
+
+    def test_matches_registry_address_spelled_differently(self):
+        co = [runner.CompanyInfo("TEST AUTO", "111", "Entrepreneur individuel", "Cessee",
+                                 "2 QUAI MARECHAL JOFFRE 77000 MELUN", source="pappers.fr"),
+              runner.CompanyInfo("AUTRE", "222", address="4 QUAI MARECHAL JOFFRE 77000 MELUN")]
+        info = runner.analyze_address("2 quai marechal joffre melun", "Jean Test", co, [], self.GEO)
+        self.assertEqual(len(info["found_in"]), 1)
+        self.assertIn("TEST AUTO", info["found_in"][0]["detail"])
+        self.assertIn("Street View (facade visible ?)", info["links"])
+        self.assertTrue(any("domiciliation" in r for r in info["recommendations"]))
+        self.assertTrue(any(d["label"] == "Nom + adresse" for d in info["dorks"]))
+
+    def test_without_geocoding_and_no_match(self):
+        info = runner.analyze_address("12 rue des Lilas 75011 Paris", None, [], [], None)
+        self.assertEqual(info["found_in"], [])
+        self.assertEqual((info["postcode"], info["city"]), ("75011", "Paris"))
+        self.assertEqual(info["dorks"][0]["query"], '"12 rue des Lilas" "Paris"')
+        self.assertNotIn("Street View (facade visible ?)", info["links"])
+
+    def test_geocode_parses_ban(self):
+        fake = {"features": [{"geometry": {"coordinates": [2.65, 48.53]},
+                              "properties": {"label": "2 Quai X 77000 Melun", "name": "2 Quai X", "postcode": "77000",
+                                             "city": "Melun", "score": 0.9, "type": "housenumber"}}]}
+        with patch.object(runner, "http_get_json", return_value=fake):
+            geo = runner.geocode_address("2 quai x melun")
+        self.assertEqual((geo["lat"], geo["lon"], geo["postcode"]), (48.53, 2.65, "77000"))
+        with patch.object(runner, "http_get_json", return_value={"features": []}):
+            self.assertIsNone(runner.geocode_address("n'importe quoi"))
+        fake["features"][0]["properties"]["type"] = "street"
+        with patch.object(runner, "http_get_json", return_value=fake):
+            self.assertIsNone(runner.geocode_address("rue sans numero"))
+
+    def test_address_alone_accepted(self):
+        self.assertEqual(runner.parse_args(["--adresse", "12 rue des Lilas Paris"]).adresse, "12 rue des Lilas Paris")
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
+        import scan
+        argv = scan.build_argv({"adresse": "12 rue des Lilas Paris"}, Path(tempfile.mkdtemp()))
+        self.assertIn("--adresse", argv)

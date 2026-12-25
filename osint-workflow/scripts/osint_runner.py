@@ -776,6 +776,92 @@ def build_reverse_image_search_urls(usernames=None, emails=None):
     return urls
 
 
+ADDRESS_STOPWORDS = {"DU", "DE", "LA", "LE", "LES", "DES", "D", "L", "ET", "AU", "AUX", "EN"}
+
+
+def geocode_address(address):
+    """Normalize a French postal address with the national address base (api-adresse.data.gouv.fr)."""
+    data = http_get_json(f"https://api-adresse.data.gouv.fr/search/?q={urllib.parse.quote(address)}&limit=1",
+                         timeout=10, retries=2)
+    features = (data or {}).get("features") or [] if isinstance(data, dict) else []
+    if not features:
+        return None
+    props = features[0].get("properties") or {}
+    coords = (features[0].get("geometry") or {}).get("coordinates") or [None, None]
+    # Only a match down to the house number is trusted: a street-level match would flag the neighbours' records.
+    if props.get("type") != "housenumber" or (props.get("score") or 0) < 0.6:
+        return None
+    return {"label": props.get("label", ""), "name": props.get("name", ""), "postcode": props.get("postcode", ""),
+            "city": props.get("city", ""), "type": props.get("type", ""), "score": round(props.get("score", 0), 2),
+            "lon": coords[0], "lat": coords[1]}
+
+
+def _address_tokens(text):
+    return [t for t in _norm(text).split() if t not in ADDRESS_STOPWORDS]
+
+
+def _address_matches(street, postcode, text):
+    wanted, present = _address_tokens(street), set(_address_tokens(text))
+    if not wanted or not all(t in present for t in wanted):
+        return False
+    return not postcode or postcode in present or not any(re.fullmatch(r"\d{5}", t) for t in present)
+
+
+def analyze_address(address, nom=None, companies=None, whois_results=None, geo=None):
+    """Where the person's postal address is published, with links and searches to check its exposure."""
+    if not address:
+        return None
+    geo = geo or {}
+    if geo:
+        street, postcode, city = geo.get("name", ""), geo.get("postcode", ""), geo.get("city", "")
+    else:
+        m = re.search(r"\b(\d{5})\b", address)
+        street = (address[:m.start()] if m else address.split(",")[0]).strip(" ,")
+        postcode = m.group(1) if m else ""
+        city = address[m.end():].strip(" ,").title() if m else ""
+    found_in = []
+    for c in companies or []:
+        if c.address and _address_matches(street, postcode, c.address):
+            found_in.append({"source": c.source or "registre", "detail": f"{c.name} ({c.role or 'entreprise'}, {c.status or 'statut inconnu'})"})
+    for w in whois_results or []:
+        whois_addr = " ".join(str(w.get(k) or "") for k in ("registrant_address", "registrant_city")) if isinstance(w, dict) else ""
+        if whois_addr.strip() and _address_matches(street, postcode, whois_addr):
+            found_in.append({"source": "WHOIS", "detail": f"proprietaire du domaine {w.get('domain', '')}"})
+
+    place = city or postcode
+    dorks = [_dork("Adresse exacte", f'"{street}" "{place}"' if place else f'"{street}"'),
+             _dork("Adresse sur annonces et reseaux", f'"{street}" (site:leboncoin.fr OR site:facebook.com OR site:pagesjaunes.fr)')]
+    if nom:
+        dorks.insert(1, _dork("Nom + adresse", f'"{nom}" "{street}"'))
+        if place:
+            dorks.insert(2, _dork("Nom + ville", f'"{nom}" "{place}"'))
+    links = {"Google Maps": f"https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(geo.get('label') or address)}"}
+    if geo.get("lat") is not None:
+        links["Street View (facade visible ?)"] = (f"https://www.google.com/maps/@?api=1&map_action=pano"
+                                                   f"&viewpoint={geo['lat']},{geo['lon']}")
+        links["Prix des ventes du quartier (DVF)"] = (f"https://explore.data.gouv.fr/fr/immobilier?onglet=carte&filtre=tous"
+                                                     f"&lat={geo['lat']}&lng={geo['lon']}&zoom=18")
+    if nom and place:
+        links["Pages Blanches (nom + ville)"] = (f"https://www.pagesjaunes.fr/pagesblanches/recherche?quoiqui="
+                                                 f"{urllib.parse.quote(nom)}&ou={urllib.parse.quote(place)}")
+
+    recommendations = []
+    if any(f["source"] != "WHOIS" for f in found_in):
+        recommendations.append("L'adresse personnelle est publiee au registre via une entreprise : pour toute activite future,"
+                               " utiliser une domiciliation d'entreprise plutot que l'adresse du domicile. Les annonces BODACC"
+                               " deja publiees restent consultables.")
+    if any(f["source"] == "WHOIS" for f in found_in):
+        recommendations.append("Activer la protection des donnees WHOIS chez le registrar du domaine.")
+    recommendations += [
+        "Verifier la facade sur Street View et demander son floutage (lien \"Signaler un probleme\" sur l'image).",
+        "Demander a l'operateur telephonique l'inscription en liste rouge pour retirer nom et adresse des annuaires.",
+        "Si le logement a ete vendu ces dernieres annees, la date et le prix de vente sont publics dans la base DVF.",
+    ]
+    return {"input": address, "normalized": geo.get("label", ""), "postcode": postcode, "city": city,
+            "geocoded": bool(geo), "found_in": found_in, "dorks": dorks, "links": links,
+            "recommendations": recommendations}
+
+
 def detect_address_leaks(breaches, whois_results, profile_details, companies):
     """Cross-reference all data sources to detect address/location exposure."""
     locations = []
@@ -2421,7 +2507,7 @@ def render_report(opts, runs, findings, started, breaches, companies, phone_info
                    password_reuse=None, digital_footprint=None, executive_summary=None,
                    whois_privacy=None, exposure_heatmap=None,
                    username_intel=None, email_intel=None, password_check_info=None,
-                   doubtful_findings=None, bodacc_notices=None, manual_notes=None):
+                   doubtful_findings=None, bodacc_notices=None, manual_notes=None, address_info=None):
     by_kind = {"username": [], "email": []}
     for finding in findings:
         by_kind[finding.kind].append(finding)
@@ -2447,6 +2533,8 @@ def render_report(opts, runs, findings, started, breaches, companies, phone_info
         out.append(f"- **Pseudo analyse :** {username}")
     for phone in opts.phone:
         out.append(f"- **Telephone analyse :** {phone}")
+    if getattr(opts, "adresse", None):
+        out.append(f"- **Adresse analysee :** {opts.adresse}")
 
     if manual_notes:
         out += ["", "---", "", S("Constatations manuelles de l'enqueteur"), "",
@@ -2643,6 +2731,30 @@ def render_report(opts, runs, findings, started, breaches, companies, phone_info
         for n in bodacc_notices[:30]:
             out.append(f"| {cell(n['date'])} | {cell(n['type'])} | {cell(n['entreprise'])} | {cell(n['siren'])} | "
                        f"{cell(n['ville'])} | {cell(n['detail'])} | [Annonce]({n['url']}) |")
+        out.append("")
+
+    if address_info:
+        ai = address_info
+        out += ["", "---", "", S("Adresse postale"), ""]
+        if ai["found_in"]:
+            out.append(f"**L'adresse est publiee dans {len(ai['found_in'])} source(s) publique(s) :**")
+            out.append("")
+            for f in ai["found_in"]:
+                out.append(f"- {cell(f['source'])} : {cell(f['detail'])}")
+        else:
+            out.append("L'adresse n'apparait dans aucun registre d'entreprise ni WHOIS consulte.")
+        out.append("")
+        if ai["normalized"]:
+            out.append(f"Adresse reconnue par la Base Adresse Nationale : {ai['normalized']}.")
+        else:
+            out.append("Adresse non reconnue par la Base Adresse Nationale : verifications faites sur le texte saisi.")
+        out += ["", "**Verifications a faire :**", ""]
+        for label, url in ai["links"].items():
+            out.append(f"- [{label}]({url})")
+        for d in ai["dorks"]:
+            out.append(f"- [{d['label']}]({d['url']}) : `{d['query']}`")
+        out += ["", "**Recommandations :**", ""]
+        out += [f"- {r}" for r in ai["recommendations"]]
         out.append("")
 
     # --- WHOIS ---
@@ -3302,6 +3414,7 @@ def parse_args(argv=None):
     parser.add_argument("--email", "-e", action="append", default=[], help="Email a analyser (repetable)")
     parser.add_argument("--username", "-u", action="append", default=[], help="Pseudo a analyser (repetable)")
     parser.add_argument("--phone", "-p", action="append", default=[], help="Numero de telephone (repetable)")
+    parser.add_argument("--adresse", default="", help="Adresse postale de la personne (exposition de l'adresse)")
     parser.add_argument("--nom", "-n", help="Nom complet de la personne (active la recherche d'entreprise et les dorks)")
     parser.add_argument("--prenom", help="Prenom de la personne (ameliore la recherche famille/proches)")
     parser.add_argument("--dob", help="Date de naissance (JJ/MM/AAAA, active les dorks par age)")
@@ -3338,8 +3451,9 @@ def parse_args(argv=None):
     if opts.pdf is None:
         opts.pdf = CONFIG.get("export_pdf", False)
 
-    if not opts.email and not opts.username and not opts.phone and not (opts.nom or "").strip():
-        parser.error("il faut au moins un --nom, --email, --username ou --phone")
+    if not opts.email and not opts.username and not opts.phone and not (opts.nom or "").strip() \
+            and not (opts.adresse or "").strip():
+        parser.error("il faut au moins un --nom, --adresse, --email, --username ou --phone")
     for email in opts.email:
         if not EMAIL_RE.match(email):
             parser.error(f"email invalide : {email}")
@@ -3583,6 +3697,9 @@ def main(argv=None):
     dark_web_urls = build_dark_web_check_urls(opts.email, opts.username, opts.phone)
     reverse_images = build_reverse_image_search_urls(opts.username, opts.email)
     address_leaks = detect_address_leaks(breaches, whois_results, profile_details, companies)
+    address_info = None
+    if opts.adresse:
+        address_info = analyze_address(opts.adresse, opts.nom, companies, whois_results, geocode_address(opts.adresse))
     timeline = build_exposure_timeline(breaches, wayback_results, findings, companies)
     age_info = compute_age(getattr(opts, "dob", None))
     email_guesses = generate_email_guesses(opts.nom, opts.email)
@@ -3681,6 +3798,7 @@ def main(argv=None):
                 "comptes_ecartes": [asdict(f) for f in doubtful_findings],
                 "bodacc": bodacc_notices,
                 "constatations_manuelles": manual_notes,
+                "adresse": address_info,
             },
             indent=2, ensure_ascii=False,
         ),
@@ -3714,7 +3832,7 @@ def main(argv=None):
                           username_intel=username_intel, email_intel=email_intel,
                           password_check_info=password_check_info,
                           doubtful_findings=doubtful_findings, bodacc_notices=bodacc_notices,
-                          manual_notes=manual_notes),
+                          manual_notes=manual_notes, address_info=address_info),
             encoding="utf-8",
         )
         log(f"[*] Rapport : {report_file}")

@@ -50,8 +50,11 @@ def build_argv(payload, out_dir):
                 raise ValueError(f"{label} : {value}")
             argv += [flag, value]
             targets += 1
-    if not targets and not nom:
-        raise ValueError("Indiquez au moins un email, un pseudo, un telephone ou un nom.")
+    adresse = str(payload.get("adresse", "")).strip()[:200]
+    if adresse:
+        argv += ["--adresse", adresse]
+    if not targets and not nom and not adresse:
+        raise ValueError("Indiquez au moins un nom, une adresse, un email, un pseudo ou un telephone.")
     skips = set(WEB_SKIPS)
     if payload.get("deep"):
         skips.discard("maigret")
