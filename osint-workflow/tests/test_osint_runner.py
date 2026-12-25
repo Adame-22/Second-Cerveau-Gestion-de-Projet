@@ -1577,3 +1577,28 @@ class TestCompanyAndBodacc(unittest.TestCase):
         self.assertEqual(len(cs), 1)
         self.assertIn("adresse personnelle", cs[0].exposed)
         self.assertIn("01/1990", cs[0].exposed)
+
+
+class TestManualNotes(unittest.TestCase):
+    def test_notes_in_report_and_json(self):
+        out = Path(tempfile.mkdtemp())
+        notes = out / "notes.txt"
+        notes.write_text("25/11 - BODACC : radiation\n\n- deja en liste", encoding="utf-8")
+        skips = sum((["--skip", m] for m in "holehe sherlock maigret breach company whois reputation wayback dns paste crt github gravatar telegram".split()), [])
+        runner.main(["--mandat", "N1", "--phone", "+33612345678", "--output-dir", str(out), "--quiet",
+                     "--notes-file", str(notes)] + skips)
+        report = next(out.rglob("RAPPORT.md")).read_text(encoding="utf-8")
+        self.assertIn("Constatations manuelles", report)
+        self.assertIn("- 25/11 - BODACC : radiation", report)
+        self.assertIn("\n- deja en liste", report)
+        self.assertLess(report.index("Constatations manuelles"), report.index("Synthese executive"))
+        data = json.loads(next(out.rglob("resultats.json")).read_text(encoding="utf-8"))
+        self.assertIn("radiation", data["constatations_manuelles"])
+
+    def test_api_builds_notes_arg(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
+        import scan
+        out = Path(tempfile.mkdtemp())
+        argv = scan.build_argv({"mandat": "M", "phones": ["+33612345678"], "consent": True, "notes": "vu a la main"}, out)
+        self.assertIn("--notes-file", argv)
+        self.assertEqual((out / "constatations.txt").read_text(encoding="utf-8"), "vu a la main")

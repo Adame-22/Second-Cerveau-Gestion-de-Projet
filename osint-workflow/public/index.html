@@ -87,6 +87,9 @@
         </div>
       </div>
 
+      <label for="notes">Constatations manuelles <span class="hint">(optionnel : ce que tu as trouvé à la main, avec la source et la date ; apparaît en tête du rapport)</span></label>
+      <textarea id="notes" rows="5" placeholder="ex. 25/11/2026 - BODACC : entreprise individuelle radiée le 06/05/2024&#10;25/11/2026 - Site de recherche dans les fuites : nom, date de naissance, email et téléphone visibles (capture conservée)"></textarea>
+
       <label class="check"><input id="deep" type="checkbox">
         <span>Analyse approfondie (Maigret, 500 sites de plus) <span class="hint">: peut dépasser la limite de 5 minutes et échouer</span></span></label>
       <label class="check"><input id="consent" type="checkbox" required>
@@ -159,6 +162,7 @@
     const payload = {
       mandat: $("mandat").value.trim(), nom: $("nom").value.trim(),
       emails: lines("emails"), usernames: lines("usernames"), phones: lines("phones"),
+      notes: $("notes").value.trim(),
       consent: $("consent").checked, deep: $("deep").checked,
     };
     const status = $("status");

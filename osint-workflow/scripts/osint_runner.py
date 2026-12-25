@@ -2421,7 +2421,7 @@ def render_report(opts, runs, findings, started, breaches, companies, phone_info
                    password_reuse=None, digital_footprint=None, executive_summary=None,
                    whois_privacy=None, exposure_heatmap=None,
                    username_intel=None, email_intel=None, password_check_info=None,
-                   doubtful_findings=None, bodacc_notices=None):
+                   doubtful_findings=None, bodacc_notices=None, manual_notes=None):
     by_kind = {"username": [], "email": []}
     for finding in findings:
         by_kind[finding.kind].append(finding)
@@ -2447,6 +2447,16 @@ def render_report(opts, runs, findings, started, breaches, companies, phone_info
         out.append(f"- **Pseudo analyse :** {username}")
     for phone in opts.phone:
         out.append(f"- **Telephone analyse :** {phone}")
+
+    if manual_notes:
+        out += ["", "---", "", S("Constatations manuelles de l'enqueteur"), "",
+                "Elements verifies a la main par l'enqueteur (sources consultees directement), en complement des"
+                " recherches automatiques ci-dessous.", ""]
+        for line in manual_notes.splitlines():
+            line = line.strip()
+            if line:
+                out.append(line if line.startswith(("-", "*", "#", "|", ">")) else f"- {line}")
+        out.append("")
 
     # --- Synthese executive ---
     out += ["", "---", "", S("Synthese executive"), ""]
@@ -3311,6 +3321,8 @@ def parse_args(argv=None):
                         help="Repertoire de sortie personnalise (defaut : reports/<timestamp>_<mandat>)")
     parser.add_argument("--encrypt-pdf", metavar="PASSWORD",
                         help="Chiffrer le PDF avec ce mot de passe (necessite pikepdf)")
+    parser.add_argument("--notes-file", metavar="FICHIER",
+                        help="Fichier texte de constatations manuelles a inclure en tete du rapport")
     parser.add_argument("--xlsx", action="store_true",
                         help="Generer un export Excel (.xlsx) en plus du CSV (necessite openpyxl)")
     opts = parser.parse_args(argv)
@@ -3375,6 +3387,9 @@ def main(argv=None):
     breaches = []
     companies = []
     bodacc_notices = []
+    manual_notes = ""
+    if opts.notes_file:
+        manual_notes = Path(opts.notes_file).read_text(encoding="utf-8", errors="replace")[:20000].strip()
     phone_infos = []
     whois_results = []
     reputation_results = []
@@ -3660,6 +3675,7 @@ def main(argv=None):
                 "password_check_info": password_check_info,
                 "comptes_ecartes": [asdict(f) for f in doubtful_findings],
                 "bodacc": bodacc_notices,
+                "constatations_manuelles": manual_notes,
             },
             indent=2, ensure_ascii=False,
         ),
@@ -3692,7 +3708,8 @@ def main(argv=None):
                           whois_privacy=whois_privacy, exposure_heatmap=exposure_heatmap,
                           username_intel=username_intel, email_intel=email_intel,
                           password_check_info=password_check_info,
-                          doubtful_findings=doubtful_findings, bodacc_notices=bodacc_notices),
+                          doubtful_findings=doubtful_findings, bodacc_notices=bodacc_notices,
+                          manual_notes=manual_notes),
             encoding="utf-8",
         )
         log(f"[*] Rapport : {report_file}")
