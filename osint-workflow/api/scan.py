@@ -27,18 +27,16 @@ def _list(value):
 
 
 def build_argv(payload, out_dir):
-    mandat = str(payload.get("mandat", "")).strip()
-    if not mandat:
-        raise ValueError("La reference du mandat est obligatoire.")
-    if payload.get("consent") is not True:
-        raise ValueError("Confirmez que la personne concernee a donne son accord ecrit.")
-    argv = ["--mandat", mandat, "--output-dir", str(out_dir), "--quiet", "--xlsx",
+    mandat = str(payload.get("mandat", "")).strip()[:80]
+    argv = ["--output-dir", str(out_dir), "--quiet", "--xlsx",
             "--tool-timeout", "170", "--timeout", "8"]
     notes = str(payload.get("notes", "")).strip()[:20000]
     if notes:
         notes_file = Path(out_dir) / "constatations.txt"
         notes_file.write_text(notes, encoding="utf-8")
         argv += ["--notes-file", str(notes_file)]
+    if mandat:
+        argv += ["--mandat", mandat]
     nom = str(payload.get("nom", "")).strip()
     if nom:
         argv += ["--nom", nom]

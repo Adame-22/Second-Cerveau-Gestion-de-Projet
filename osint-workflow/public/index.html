@@ -66,8 +66,8 @@
 
       <div class="grid">
         <div>
-          <label for="mandat">Référence du mandat</label>
-          <input id="mandat" type="text" required placeholder="ex. MANDAT-2026-014">
+          <label for="mandat">Référence <span class="hint">(optionnel, générée automatiquement sinon)</span></label>
+          <input id="mandat" type="text" placeholder="ex. MANDAT-2026-002">
         </div>
         <div>
           <label for="nom">Nom complet <span class="hint">(optionnel)</span></label>
@@ -92,8 +92,6 @@
 
       <label class="check"><input id="deep" type="checkbox">
         <span>Analyse approfondie (Maigret, 500 sites de plus) <span class="hint">: peut dépasser la limite de 5 minutes et échouer</span></span></label>
-      <label class="check"><input id="consent" type="checkbox" required>
-        <span>La personne concernée a signé un accord écrit pour cet audit, référencé ci-dessus.</span></label>
 
       <div class="actions"><button id="go" type="submit">Lancer l'analyse</button></div>
       <div id="status" class="status" role="status"></div>
@@ -163,7 +161,7 @@
       mandat: $("mandat").value.trim(), nom: $("nom").value.trim(),
       emails: lines("emails"), usernames: lines("usernames"), phones: lines("phones"),
       notes: $("notes").value.trim(),
-      consent: $("consent").checked, deep: $("deep").checked,
+      deep: $("deep").checked,
     };
     const status = $("status");
     status.className = "status";
