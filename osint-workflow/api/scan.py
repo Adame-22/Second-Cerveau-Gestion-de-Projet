@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import osint_runner as runner  # noqa: E402
 
-MAX_BODY = 20_000
+MAX_BODY = 40_000
 MAX_ITEMS = 5
 WEB_SKIPS = ["maigret"]
 
@@ -34,6 +34,11 @@ def build_argv(payload, out_dir):
         raise ValueError("Confirmez que la personne concernee a donne son accord ecrit.")
     argv = ["--mandat", mandat, "--output-dir", str(out_dir), "--quiet", "--xlsx",
             "--tool-timeout", "170", "--timeout", "8"]
+    notes = str(payload.get("notes", "")).strip()[:20000]
+    if notes:
+        notes_file = Path(out_dir) / "constatations.txt"
+        notes_file.write_text(notes, encoding="utf-8")
+        argv += ["--notes-file", str(notes_file)]
     nom = str(payload.get("nom", "")).strip()
     if nom:
         argv += ["--nom", nom]
