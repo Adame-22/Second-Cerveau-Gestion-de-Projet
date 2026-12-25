@@ -95,6 +95,10 @@
           <label for="phones">Téléphones <span class="hint">(format +33…)</span></label>
           <textarea id="phones"></textarea>
         </div>
+        <div>
+          <label for="adresse">Adresse postale <span class="hint">(optionnel)</span></label>
+          <textarea id="adresse" placeholder="ex. 12 rue des Lilas 77000 Melun"></textarea>
+        </div>
       </div>
 
       <label for="notes">Constatations manuelles <span class="hint">(optionnel : ce que tu as trouvé à la main, avec la source et la date ; apparaît en tête du rapport)</span></label>
@@ -216,6 +220,7 @@
       mandat: $("mandat").value.trim(), nom: $("nom").value.trim(),
       emails: lines("emails"), usernames: lines("usernames"), phones: lines("phones"),
       notes: $("notes").value.trim(),
+      adresse: $("adresse").value.trim().replace(/\s+/g, " "),
       deep: $("deep").checked,
     };
     const status = $("status");
