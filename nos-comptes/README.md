@@ -1,40 +1,58 @@
 # Nos comptes
 
-Partage de dépenses à deux, dans l'esprit de Tricount, sous forme de page privée Claude (artifact) :
+Partage de dépenses à deux, dans l'esprit de Tricount. Appli web installable (Vercel) avec sa base partagée (Supabase) :
 
-- saisie en une phrase (`resto 38 hier payé par Léa`), en photo de ticket article par article, ou détaillée ;
+- saisie en une phrase (`resto 38 hier payé par Léa`) ou détaillée ;
 - solde en temps réel sur les deux téléphones, remboursements, charges fixes, projets avec budget, bilan du mois ;
-- tri des lignes de banque PocketSmith (visible du propriétaire seulement), avec règles apprises et détection des doublons ;
-- Claude peut lire et compléter les comptes depuis n'importe quelle conversation.
+- marche hors ligne : ce qui est saisi part au retour du réseau ;
+- notification quand l'autre ajoute une ligne ;
+- tri des lignes de banque (visible d'une seule personne), avec règles apprises et détection des doublons ;
+- Claude peut lire et compléter les comptes avec le connecteur Supabase.
 
-Ce dépôt est public : il ne contient ni prénom réel, ni montant, ni donnée bancaire. Tout cela vit dans la base privée de la page.
+Ce dépôt est public : il ne contient ni prénom réel, ni montant, ni donnée bancaire, ni secret. La clé de `app/config.js` est la clé publique du projet : ce sont les droits de la base qui protègent les données.
 
 ## Fichiers
 
 | Fichier | Rôle |
 |---|---|
-| `app/logic.js` | Calculs, lecture des phrases, lecture de PocketSmith. Sans dépendance. |
-| `app/app.js` | Écrans, base partagée, banque, appels à Claude. |
-| `app/index.html`, `app/style.css` | Structure et apparence. |
-| `tests/logic.test.js` | Tests du moteur : `node --test nos-comptes/tests/*.test.js` |
+| `app/logic.js` | Calculs, lecture des phrases, tri des lignes de banque. Sans dépendance. |
+| `app/base.js` | Synchronisation avec Supabase, file d'attente hors ligne, connexion, notifications. |
+| `app/app.js`, `app/entree.js` | Écrans des comptes ; connexion, invitation, installation, mises à jour. |
+| `app/sw.js`, `build.js` | Ouverture sans réseau. `node build.js` prépare `dist/` et numérote la version. |
+| `supabase/migrations/` | Tables, droits, invitations. |
+| `supabase/functions/` | `rejoindre` (créer ou refaire un accès) et `notifier`. À déployer sans vérification de JWT : chacune contrôle elle-même l'appelant. |
+| `vercel.json` | Construction et en-têtes de sécurité. Dossier racine du projet Vercel : `nos-comptes`. |
+
+## Tests
+
+```
+node --test tests/*.test.js                                   # calculs et synchronisation
+createdb essai && psql -v ON_ERROR_STOP=1 -d essai -f tests/droits.sql   # droits d'accès, sur un Postgres vide
+```
+
+## Accès
+
+Deux places, `a` et `b`, et personne d'autre : l'inscription libre est fermée. On entre avec un lien personnel (`/#invite=…`, une seule utilisation, 7 jours), puis un e-mail et un mot de passe. Aucun e-mail n'est envoyé.
+
+- `a` invite `b`, ou refait son accès, depuis Réglages.
+- Pour `a` : `select interne.creer_code('a');` dans la base, puis ouvrir `/#invite=<code>`.
 
 ## Données
 
-Montants en centimes entiers. `a` est le propriétaire de la page, `b` l'autre personne.
+Montants en centimes entiers. Table `commun` (`col`, `id`, `data`) pour ce qui est partagé, table `perso` (`cote`, `id`, `data`) pour ce qui est à une seule personne.
 
-| Chemin | Contenu |
+| `col` | `data` |
 |---|---|
-| `config/couple` | `{a:{name}, b:{name}, pctA}` : `pctA` est la part habituelle de `a`, en % |
-| `expenses/<id>` | `{type, label, amount, date, payer, split, pctA, shareA, cat, project, note, src, ps, by, at, deleted}` |
-| `recurring/<id>` | `{label, cat, payer, split, pctA, day, from, to, every, project, steps:[{from, amount}]}` |
-| `projects/<id>` | `{name, budget, closed}` |
-| `data/users/<uid>/…` | Privé : `prefs`, `rules`, `seen`, `inbox` (lignes de banque à trier) |
+| `config` (`id` = `couple`) | `{a:{name}, b:{name}, pctA}` : `pctA` est la part habituelle de `a`, en % |
+| `expenses` | `{type, label, amount, date, payer, split, pctA, shareA, cat, project, note, src, ps, by, at, deleted}` |
+| `recurring` | `{label, cat, payer, split, pctA, day, from, to, every, project, steps:[{from, amount}]}` |
+| `projects` | `{name, budget, closed}` |
+
+`perso` contient `prefs`, `rules` (règles apprises), `seen` (lignes déjà triées) et `inbox` (`{at, items}`, lignes de banque à trier).
 
 - `type` : `depense`, `remboursement` (`payer` a rendu l'argent) ou `solde` (`payer` est la personne à qui l'on doit).
 - `split` : `pct` (selon `pctA`), `a` ou `b` (tout pour une personne), `amt` (`shareA` centimes pour `a`).
-- `ps` : identifiant de la transaction PocketSmith, pour ne jamais compter une ligne deux fois.
-- Les échéances des charges fixes sont calculées, jamais enregistrées. Pour en modifier une seule, on écrit `expenses/r_<charge>_<AAAA-MM>`.
-
-## Droits déclarés par la page
-
-`db` (lecture et écriture réservées aux personnes invitées avec un droit d'écriture), `user`, `sample` avec images, `downloads`, `ui`, et `mcp` sur PocketSmith limité à `get_current_user`, `list_transactions` et `update_transaction` (étiquette « Commun », désactivée par défaut).
+- `ps` : identifiant de la transaction bancaire, pour ne jamais compter une ligne deux fois.
+- Supprimer, c'est `deleted: true` : l'autre personne garde la trace.
+- Les échéances des charges fixes sont calculées, jamais enregistrées. Pour en modifier une seule, on écrit `expenses` / `r_<charge>_<AAAA-MM>`.
+- Ajouter une dépense en SQL : `select interne.ajouter('Courses', 54.30, 'a');`
