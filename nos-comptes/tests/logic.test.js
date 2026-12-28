@@ -79,3 +79,9 @@ test('bilan du mois et export', () => {
   assert.deepEqual([m.total, m.paid.a, m.paid.b, m.share.a, m.cats.resto.total], [1600, 1000, 600, 800, 600]);
   assert.ok(L.toCsv([exp({ label: '=1+1' })], ctx.names).includes("'=1+1"));
 });
+
+test('petit repas : proposé en perso, grand repas en commun, numéro de terminal retiré', () => {
+  assert.equal(L.cleanLabel('CB 514002 BRIOCHE FACT 191226'), 'Brioche');
+  assert.equal(L.suggest({ label: 'Brioche', cat: 'resto', amount: 1161 }, {}).do, 'perso');
+  assert.equal(L.suggest({ label: 'Trattoria', cat: 'resto', amount: 4200 }, {}).do, 'share');
+});

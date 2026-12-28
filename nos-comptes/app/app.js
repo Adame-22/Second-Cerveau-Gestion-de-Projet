@@ -174,7 +174,7 @@
   function bankItems() {
     const by = new Map(), used = new Set(S.exp.filter(e => e.ps && !e.deleted).map(e => String(e.ps)));
     for (const i of S.inbox) if (i && i.id && L.validDate(i.date) && i.amount > 0) by.set(String(i.id), { ...i, id: String(i.id) });
-    for (const r of S.bank.rows) { const i = by.get(r.id); by.set(r.id, i ? { ...r, show: i.label, cat: i.cat || r.cat, do: i.do } : r); }
+    for (const r of S.bank.rows) { const i = by.get(r.id); by.set(r.id, i ? { ...r, show: i.show || i.label, cat: i.cat || r.cat, do: i.do } : r); }
     return [...by.values()].filter(i => !S.seen[i.id] && !used.has(i.id) && i.date >= since()).sort((x, y) => (x.date < y.date ? 1 : -1));
   }
   const proposal = i => { const s = L.suggest(i, S.rules); return { split: 'pct', pctA: pctDef(), ...s, cat: s.cat || i.cat, label: s.label || i.show || i.label }; };

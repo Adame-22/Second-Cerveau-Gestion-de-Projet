@@ -182,7 +182,7 @@
     let s = String(raw || '')
       .replace(/\bFACT \d{6}.*$/i, '').replace(/\s-\s.*$/, '').replace(/\d{4,}\*+\d*/g, '')
       .replace(/^[\s*]*(CB|PRLV|PRELEVEMENT|VIR(?:EMENT)?|PAIEMENT|ACHAT)\b\.?\s*/i, '').replace(/^(INST|SEPA|VERS|DE)\b\s*/i, '').replace(/^(INST|SEPA|VERS|DE)\b\s*/i, '')
-      .replace(/^(SAS|SARL|EURL|SASU)\s+/i, '').replace(/\*/g, ' ').replace(/\s+/g, ' ').trim();
+      .replace(/^\d{4,}\s+/, '').replace(/^(SAS|SARL|EURL|SASU)\s+/i, '').replace(/\*/g, ' ').replace(/\s+/g, ' ').trim();
     if (!s) s = String(raw || '').trim();
     return s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (m, p, c) => p + c.toUpperCase()).slice(0, 60);
   }
@@ -221,7 +221,9 @@
     const r = rules[ruleKey(item.label)];
     if (r) return { ...r, why: 'règle' };
     if (item.do) return { do: item.do, cat: item.cat, why: 'claude' };
-    return { do: SHARED.has(item.cat) ? 'share' : 'perso', cat: item.cat, why: 'habitude' };
+    // Un repas à moins de 20 € est en général un repas seul.
+    const solo = item.cat === 'resto' && item.amount < 2000;
+    return { do: SHARED.has(item.cat) && !solo ? 'share' : 'perso', cat: item.cat, why: 'habitude' };
   }
   // Une dépense déjà saisie à la main ressemble-t-elle à cette ligne de banque ?
   function twin(item, list) {
