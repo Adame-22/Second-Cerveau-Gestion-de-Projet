@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nos comptes</title>
+<meta name="claude:search" content="Application de partage de dépenses à deux, dans l'esprit de Tricount ou Splitwise. On ajoute une dépense en une phrase ou en photographiant un ticket, on trie les lignes de sa banque PocketSmith, on suit qui doit combien, les charges fixes, les projets et le bilan du mois. Grand bandeau bleu ou corail selon la personne à qui l'on doit de l'argent.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Nos comptes</h1>
+  <nav id="nav" aria-label="Vues">
+    <a href="#accueil" data-v="accueil"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span>Accueil</span></a>
+    <a href="#depenses" data-v="depenses"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>Dépenses</span></a>
+    <a href="#banque" data-v="banque" hidden><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5zM5 9v8M10 9v8M14 9v8M19 9v8M3 20h18"/></svg><span>Banque</span><b id="badge" hidden></b></a>
+    <a href="#bilan" data-v="bilan"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Bilan</span></a>
+    <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Réglages</span></a>
+  </nav>
+  <claude-share hidden><button class="ghost" id="invite" type="button">Inviter</button></claude-share>
+</header>
+
+<p id="notice" role="status" hidden></p>
+
+<main>
+<section id="v-accueil" class="view" hidden>
+  <div id="hero" class="hero" aria-live="polite"></div>
+  <div class="wrap two">
+    <div>
+      <form id="quick" class="quick" autocomplete="off">
+        <label for="q">Ajouter une dépense</label>
+        <div class="line"><input id="q" type="text" enterkeyhint="done" placeholder="courses 54,30 hier"><button class="go" type="submit">Ajouter</button></div>
+        <div id="qp" class="preview" aria-live="polite"></div>
+        <div class="acts">
+          <button type="button" class="ghost" id="photo" hidden><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Photo du ticket</button>
+          <button type="button" class="ghost" data-do="new">Saisie détaillée</button>
+          <button type="button" class="ghost" data-do="new-pay">Remboursement</button>
+        </div>
+        <input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden multiple>
+      </form>
+      <div id="nudges"></div>
+    </div>
+    <div><h2>Dernières lignes</h2><div id="recent"></div></div>
+  </div>
+</section>
+
+<section id="v-depenses" class="view wrap" hidden>
+  <h2>Toutes les dépenses</h2>
+  <div class="filters">
+    <input id="fs" type="search" placeholder="Chercher" aria-label="Chercher">
+    <select id="fc" aria-label="Catégorie"></select>
+    <select id="fp" aria-label="Payé par"></select>
+  </div>
+  <div id="list"></div>
+</section>
+
+<section id="v-banque" class="view wrap" hidden>
+  <h2>À trier depuis ta banque</h2>
+  <p class="sub">Cette page n'est visible que par toi. Une ligne n'arrive dans les comptes à deux que si tu la marques « Commun ».</p>
+  <div class="filters"><label class="inl" for="since">Depuis le <input id="since" type="date"></label><button class="ghost" id="sync" type="button">Actualiser</button><span id="bstate" class="mut" role="status"></span></div>
+  <div id="bank"></div>
+  <details id="rulesbox"><summary>Règles apprises</summary><div id="rules"></div></details>
+</section>
+
+<section id="v-bilan" class="view wrap" hidden>
+  <div class="mon"><button class="ghost sq" data-do="month" data-n="-1" aria-label="Mois précédent">‹</button><h2 id="mname"></h2><button class="ghost sq" data-do="month" data-n="1" aria-label="Mois suivant">›</button></div>
+  <div id="stats"></div>
+  <form id="ask" class="ask" autocomplete="off" hidden>
+    <label for="aq">Demander à Claude</label>
+    <div class="line"><input id="aq" type="text" placeholder="Où peut-on réduire ?"><button class="go" type="submit">Demander</button></div>
+    <div class="acts" id="askx"></div>
+    <div id="ans" class="answer" hidden></div>
+  </form>
+  <div class="hrow"><h2>Projets</h2><button class="ghost" data-do="proj">Nouveau projet</button></div>
+  <div id="projs"></div>
+</section>
+
+<section id="v-reglages" class="view wrap" hidden>
+  <div class="hrow"><h2>Charges fixes</h2><button class="ghost" data-do="new-rec">Ajouter</button></div>
+  <p class="sub">Loyer, internet, abonnements : elles s'ajoutent toutes seules chaque mois.</p>
+  <div id="recs"></div>
+  <h2>Vous deux</h2>
+  <form id="couple" class="grid2">
+    <label for="na">Ton prénom<input id="na" maxlength="24" required></label>
+    <label for="nb">Son prénom<input id="nb" maxlength="24" required></label>
+    <label for="pct" class="full"><span id="pctt"></span><input id="pct" type="range" min="0" max="100" step="1"></label>
+    <button class="go full" type="submit">Enregistrer</button>
+  </form>
+  <div class="setrow"><div><b>Solde de départ</b><p id="startt" class="sub"></p></div><button class="ghost" data-do="start">Modifier</button></div>
+  <div class="setrow" id="tagrow" hidden><div><b>Étiqueter dans PocketSmith</b><p class="sub">Ajoute l'étiquette « Commun » aux lignes que tu partages.</p></div><label class="sw"><input type="checkbox" id="tag"><span></span></label></div>
+  <div class="setrow"><div><b>Tout récupérer</b><p class="sub">Toutes les lignes dans un tableau, pour Excel ou Sheets.</p></div><button class="ghost" id="csv" type="button">Exporter</button></div>
+</section>
+
+<section id="v-debut" class="view wrap" hidden>
+  <h2>Pour commencer</h2>
+  <form id="init" class="grid2">
+    <label for="ia">Ton prénom<input id="ia" maxlength="24" required></label>
+    <label for="ib">Son prénom<input id="ib" maxlength="24" required></label>
+    <button class="go full" type="submit">C'est parti</button>
+  </form>
+</section>
+</main>
+
+<dialog id="dlg" tabindex="-1"><form id="f" method="dialog" autocomplete="off"></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
