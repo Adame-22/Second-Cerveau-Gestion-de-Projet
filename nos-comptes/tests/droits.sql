@@ -14,8 +14,11 @@ alter default privileges in schema public grant execute on functions to anon, au
 create publication supabase_realtime;
 \i supabase/migrations/0001_base.sql
 \i supabase/migrations/0002_espaces.sql
+\i supabase/migrations/0003_categories_et_tri.sql
 
+\set banque `cat tests/banque.json`
 create schema t; grant usage on schema t to public;
+create table t.banque as select :'banque'::jsonb as j;
 create table t.vu (n int generated always as identity, ok boolean, quoi text); grant all on t.vu to public;
 create function t.dit(ok boolean, quoi text) returns void language sql security definer as $$ insert into t.vu (ok, quoi) values (coalesce(ok, false), quoi) $$;
 -- Exécute une requête au nom de quelqu'un ; renvoie le résultat, ou 'refus' si la base dit non
@@ -76,6 +79,48 @@ begin
   begin perform interne.espace('x', 'Inconnu'); perform t.dit(false, 'espace inconnu refusé'); exception when others then perform t.dit(true, 'espace inconnu refusé'); end;
   perform t.dit(not has_function_privilege('authenticated', 'interne.espace(text, text)', 'execute') and not has_function_privilege('anon', 'interne.espace(text, text)', 'execute')
     and not has_function_privilege('authenticated', 'interne.ajouter(text, numeric, text, date, text, text, text)', 'execute'), 'fonctions de Claude fermées à l''appli');
+end $$;
+
+-- Catégories, et achats de la banque reçus chaque matin
+do $$ declare
+  au text := 'authenticated'; ua uuid := (select user_id from interne.places where cote = 'a'); ub uuid := (select user_id from interne.places where cote = 'b'); auj date := (now() at time zone 'Europe/Paris')::date;
+  ins text := 'insert into public.commun (col,id,data) values (''categories'',%L,%L) returning id'; j jsonb := (select t.banque.j from t.banque); r jsonb; e jsonb; f text;
+  l text := '{"id":%s,"date":"%s","amount":%s,"payee":"%s","cat":"%s"}';
+begin
+  perform t.dit(t.fait(au, ub, format(ins, 'c1', '{"name":"Sport","emoji":"🏋️","budget":6000,"mots":["piscine"]}')) = 'c1' and t.fait(au, ua, 'select data->>''name'' from public.commun where col=''categories''') = 'Sport', 'catégorie créée par b, vue par a');
+  perform t.dit(t.fait(au, ua, format(ins, 'c' || n, v)) = 'refus', 'catégorie refusée ' || v) from (values (2, '{}'), (3, '{"name":"  "}'), (4, '{"name":"X","budget":-1}'), (5, '{"name":"X","mots":"a"}'), (6, jsonb_build_object('name', repeat('x', 81))::text)) z(n, v);
+
+  perform t.dit(interne.nom_propre(x ->> 0) = x ->> 1 and interne.cle(x ->> 1) = x ->> 2 and interne.marque(x ->> 1) = x ->> 3, format('nom de magasin %s : %s / %s / %s', x, interne.nom_propre(x ->> 0), interne.cle(x ->> 1), interne.marque(x ->> 1))) from jsonb_array_elements(j -> 'noms') x;
+  perform t.dit((interne.regle_auto(k, j -> 'regles') is not null) = v::boolean, 'toujours en commun : ' || k) from jsonb_each_text(j -> 'auto') x(k, v);
+
+  -- Le premier matin, rien n'existe encore chez "a"
+  delete from public.perso; delete from public.commun where col in ('expenses', 'recurring', 'projects');
+  insert into public.commun (col, id, data) values ('projects', 'p1', '{"name":"Appart","cats":["factures"]}'), ('projects', 'p2', '{"name":"Fini","cats":["courses"],"closed":true}');
+  r := interne.tri_etat(); perform t.dit(r ->> 'depuis' = (auj - 14)::text and r -> 'modifie_depuis' = 'null' and r ->> 'binome' = 'B' and r -> 'connus' = '[]' and r -> 'espaces' = '[{"id":"p1","nom":"Appart"}]' and r -> 'categories' -> 0 ->> 'nom' = 'Sport', 'état au premier matin ' || r::text);
+  update public.commun set data = '{"a":{"name":"Sam"},"b":{"name":"Léa"},"pctA":60}' where col = 'config';
+  insert into public.perso (cote, id, data) values ('a', 'prefs', jsonb_build_object('since', auj - 20)), ('b', 'seen', '{"ids":{"r1":"2026-01-01"}}'),
+    ('a', 'rules', '{"map":{"carrefour":{"do":"share","cat":"courses","label":"Carrefour","split":"pct","auto":true},"jow":{"do":"share","cat":"courses","auto":false},"station lune":{"do":"share","cat":"factures","label":"Essence","split":"a","pctA":30,"auto":true}}}');
+  r := interne.recevoir(format('[' || l || ',' || l || ',' || l || ',' || l || ',' || l || ',' || l || ',' || l || ',' || l || ']', 1, auj - 1, -54.3, 'CB CARREFOUR VALMONT FACT 010127', 'courses', 2, auj - 2, -12, 'CB LE BISTROT FACT 010127', 'resto', 3, auj - 3, -281.32, 'VIR INST LEA MARTIN', 'autre', 4, auj - 3, 1500, 'VIR SALAIRE', 'autre',
+    5, auj - 4, 20, 'VIR DE LÉA', 'autre', 6, auj - 25, -9, 'CB TROP VIEUX', 'autre', 7, auj - 1, -30.005, 'CB STATION LUNE FACT 010127', 'inconnue', 8, auj - 1, -7474, 'CB JOW FACT 010127', 'c1')::jsonb);
+  perform t.dit(r = '{"en_attente":4,"nouveaux_a_trier":4,"ranges_tout_seuls":[{"nom":"Carrefour","euros":54.3},{"nom":"Essence","euros":30.01}]}', 'premier tri ' || r::text);
+  select data into e from public.commun where id = 'ps1'; perform t.dit(e - 'at' = jsonb_build_object('type', 'depense', 'label', 'Carrefour', 'amount', 5430, 'date', (auj - 1)::text, 'payer', 'a', 'split', 'pct', 'pctA', 60, 'cat', 'courses', 'project', '', 'src', 'banque', 'ps', '1', 'auto', true, 'by', 'a', 'deleted', false), 'rangé comme dans l''appli ' || e::text);
+  select data into e from public.commun where id = 'ps7'; perform t.dit(e ->> 'split' = 'a' and e -> 'pctA' = '30' and e ->> 'project' = 'p1' and e ->> 'cat' = 'factures', 'partage, catégorie et espace de la règle ' || e::text);
+  select data -> 'items' into e from public.perso where cote = 'a' and id = 'inbox'; perform t.dit((select string_agg(i ->> 'id', ',') from jsonb_array_elements(e) i) = '8,2,3,5', 'les plus récents d''abord ' || e::text);
+  perform t.dit(e -> 0 = jsonb_build_object('id', '8', 'date', (auj - 1)::text, 'amount', 747400, 'out', true, 'partner', false, 'label', 'Jow', 'show', 'Jow', 'cat', 'c1'), 'ligne à trier ' || (e ->> 0)); perform t.dit(e -> 2 ->> 'show' = 'Virement à Léa' and e -> 2 ->> 'do' = 'pay' and e -> 2 -> 'partner' = 'true' and e -> 3 ->> 'show' = 'Virement de Léa' and e -> 3 -> 'out' = 'false', 'virements reconnus');
+  perform t.dit((select data -> 'ids' from public.perso where cote = 'a' and id = 'seen') = jsonb_build_object('1', (auj - 1)::text, '7', (auj - 1)::text), 'rangés, donc vus');
+
+  -- Le lendemain : l'appli a trié entre-temps, la banque renvoie les mêmes lignes, et des doublons possibles
+  update public.perso set data = jsonb_set(data, '{ids,2}', to_jsonb((auj - 2)::text)) where cote = 'a' and id = 'seen'; update public.commun set data = data || '{"deleted":true}' where id = 'ps1';
+  insert into public.commun (col, id, data) values ('expenses', 'main', jsonb_build_object('type', 'depense', 'label', 'Marché', 'amount', 2000, 'date', (auj - 3)::text, 'payer', 'a')), ('expenses', 'lea', jsonb_build_object('type', 'depense', 'label', 'Marché', 'amount', 3000, 'date', (auj - 3)::text, 'payer', 'b')),
+    ('recurring', 'r1', '{"label":"Panier Carrefour","cat":"courses","payer":"a","from":"2020-01","to":"2020-02","steps":[{"from":"2020-01","amount":4000}]}'), ('recurring', 'r2', '{"label":"Box","cat":"abos","payer":"a","from":"2020-01","to":"","steps":[{"from":"2020-01","amount":4500}]}');
+  r := interne.recevoir(format('[' || l || ',' || l || ',' || l || ',' || l || ',' || l || ']', 1, auj - 1, -54.3, 'CB CARREFOUR VALMONT FACT 010127', 'courses', 2, auj - 2, -12, 'CB LE BISTROT FACT 010127', 'resto', 11, auj - 1, -20, 'CB CARREFOUR CITY FACT 010127', 'courses', 12, auj - 1, -30, 'CB CARREFOUR CITY FACT 010127', 'courses', 13, auj, -45, 'CB CARREFOUR CITY FACT 010127', 'courses')::jsonb);
+  perform t.dit(r = '{"en_attente":5,"nouveaux_a_trier":2,"ranges_tout_seuls":[{"nom":"Carrefour","euros":30}]}', 'déjà noté à la main ou charge fixe : à trier ' || r::text); perform t.dit((select data -> 'deleted' = 'true' from public.commun where id = 'ps1'), 'un achat supprimé ne revient pas');
+  select data -> 'items' into e from public.perso where cote = 'a' and id = 'inbox'; perform t.dit((select string_agg(i ->> 'id', ',') from jsonb_array_elements(e) i) = '13,8,11,3,5', 'la ligne triée est partie, les autres attendent ' || (select string_agg(i ->> 'id', ',') from jsonb_array_elements(e) i));
+  perform interne.recevoir('[]'); perform t.dit((select data -> 'items' from public.perso where cote = 'a' and id = 'inbox') = e and (select data from public.perso where cote = 'b' and id = 'seen') = '{"ids":{"r1":"2026-01-01"}}', 'rien de neuf : rien ne bouge, et rien chez b');
+  r := interne.tri_etat(); perform t.dit(r ->> 'depuis' = (auj - 20)::text and (select string_agg(k, ',' order by k::int) from jsonb_array_elements_text(r -> 'connus') k) = '1,2,3,5,7,8,11,12,13' and (extract(isodow from auj) = 7 or (r ->> 'modifie_depuis')::timestamptz between now() - interval '37 hours' and now() - interval '35 hours'), 'état le lendemain ' || r::text);
+  perform t.dit(t.fait('postgres', null, format('select interne.recevoir(%L)', v)) = 'refus', 'réception refusée ' || v) from (values ('{}'), ('[{"id":1}]'), ('[{"id":"r1","date":"2027-01-01","amount":-1,"payee":"X"}]'), ('[{"id":9,"date":"2027-02-31","amount":-1,"payee":"X"}]')) z(v);
+  foreach f in array array['sans_accent(text)', 'nom_propre(text)', 'cle(text)', 'marque(text)', 'regle_auto(text, jsonb)', 'tri_etat()', 'recevoir(jsonb)'] loop
+    perform t.dit(not has_function_privilege('authenticated', 'interne.' || f, 'execute') and not has_function_privilege('anon', 'interne.' || f, 'execute'), 'fermée à l''appli : ' || f); end loop;
 end $$;
 \pset tuples_only on
 select 'ÉCHEC : ' || quoi from t.vu where not ok;

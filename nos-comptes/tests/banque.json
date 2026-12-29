@@ -1,0 +1,37 @@
+{
+  "noms": [
+    ["CB CARREFOUR CITY FACT 221226", "Carrefour City", "carrefour city", "carrefour"],
+    ["CB*4512 LE PETIT BISTROT FACT 050127", "4512 Le Petit Bistrot", "le petit", ""],
+    ["PRLV SEPA EDF CLIENTS PARTICULIERS - MANDAT 123", "Edf Clients Particuliers", "edf clients", ""],
+    ["VIR INST VERS Léa Martin", "Léa Martin", "lea martin", ""],
+    ["VIREMENT DE SAM", "Sam", "sam", ""],
+    ["ACHAT CB PICARD 12", "Cb Picard 12", "cb picard", ""],
+    ["PAIEMENT PICARD SURGELES", "Picard Surgeles", "picard surgeles", "picard"],
+    ["123456 SARL L'ATELIER DU PAIN", "L'Atelier Du Pain", "l atelier", ""],
+    ["12345**67 McDonald's", "Mcdonald'S", "mcdonald s", "mcdonald"],
+    ["CB SAS GARAGE-MARTIN", "Garage-Martin", "garage martin", ""],
+    ["PHARMACIE DU PARC", "Pharmacie Du Parc", "pharmacie du", ""],
+    ["  *CB. ÉPICERIE  FINE*LUNE ", "Épicerie Fine Lune", "epicerie fine", ""],
+    ["TOTAL ENERGIES 4321", "Total Energies 4321", "total energies", ""],
+    ["Jow", "Jow", "jow", ""],
+    ["1234", "1234", "", ""],
+    ["CB", "Cb", "cb", ""],
+    ["CŒUR DE VILLE", "Cœur De Ville", "c ur", ""]
+  ],
+  "regles": {
+    "carrefour": { "do": "share", "cat": "courses", "label": "Carrefour", "split": "pct", "auto": true },
+    "carrefour city": { "do": "share", "cat": "courses" },
+    "carrefour voyages": { "do": "perso" },
+    "carrefour drive": { "do": "share", "auto": false },
+    "jow": { "do": "share", "cat": "courses", "auto": true },
+    "lidl": { "do": "share", "cat": "courses", "auto": true, "tout": true },
+    "aldi": { "do": "share", "cat": "courses", "auto": true },
+    "picard": { "do": "perso", "auto": true },
+    "ikea ville": { "do": "share", "cat": "maison" },
+    "station lune": { "do": "share", "cat": "transport", "auto": true }
+  },
+  "auto": {
+    "Carrefour Ville": true, "Carrefour City 12": true, "Carrefour Voyages": false, "Carrefour Drive": false, "Jow": true, "Jow Lyon": false, "Jowell": false,
+    "Lidl": true, "Lidl Valmont": true, "Aldi": true, "Aldi Valmont": false, "Picard Surgeles": false, "Ikea Ville": false, "Station Lune": true, "Station Soleil": false, "": false
+  }
+}
