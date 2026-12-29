@@ -37,7 +37,8 @@ function apresTri(items, all) {
   return mine(L.balance([...all, ...l.map(([i, p]) => (p.do === 'pay' ? { type: 'remboursement', amount: i.amount, payer: i.out ? S.me : you() } : { type: 'depense', amount: i.amount, payer: S.me, split: p.split, pctA: p.pctA, shareA: p.shareA }))]));
 }
 // Déjà connu : un magasin que tu as déjà rangé, ou un virement dont on sait l'espace. Tout ce qui a l'air d'un doublon ou d'une charge fixe se regarde de près.
-const connu = (i, p) => !S.revoir.has(i.id) && !i.doute && (i.partner ? !S.proj.length || typeof i.project === 'string' && p.project !== null : p.why === 'règle' && (p.do === 'perso' || !L.chargeFixe(i, p.cat, S.rec, S.me)));
+// Un virement sans espace peut être perso : il a sa carte, il n'est jamais validé avec le lot.
+const connu = (i, p) => !S.revoir.has(i.id) && !i.doute && (i.partner ? !S.proj.length || !!i.project && p.project !== null : p.why === 'règle' && (p.do === 'perso' || !L.chargeFixe(i, p.cat, S.rec, S.me)));
 
 function vBanque() {
   if (document.activeElement !== $('since')) $('since').value = depuis();
