@@ -1,7 +1,7 @@
 // Assemblage : quel écran montrer, les boutons, et le démarrage une fois la personne reconnue.
 'use strict';
 
-const ECRANS = { accueil: vAccueil, depenses: vDepenses, banque: vBanque, bilan: vBilan, reglages: vReglages, categories: vCategories, charges: vCharges, espaces: vEspaces, couple: vCouple };
+const ECRANS = { accueil: vAccueil, ajouter: vAjouter, depenses: vDepenses, banque: vBanque, bilan: vBilan, reglages: vReglages, categories: vCategories, charges: vCharges, espaces: vEspaces, couple: vCouple };
 function render() {
   const debut = !!S.got.cfg && !S.cfg, onglet = VUES.indexOf(S.view) > VUES.indexOf('reglages') ? 'reglages' : S.view;
   for (const v of VUES) $('v-' + v).hidden = debut || v !== S.view;
@@ -10,12 +10,13 @@ function render() {
   chips(!debut);
   if (debut) { if (S.me !== 'a') notice('Les comptes ne sont pas encore prêts. Reviens dans un instant.'); return; }
   const n = bankItems().length; $('badge').hidden = !n; $('badge').textContent = n > 99 ? '99+' : n; $('badge').setAttribute('aria-label', n + ' à trier');
+  document.body.dataset.vue = S.view; if (S.view !== 'accueil') couleur('');
   ECRANS[S.view]();
 }
 
 let puceVue;
 function chips(on) {
-  const el = $('esp'), now = espNow(); el.hidden = !(on && ready() && S.proj.length && ['accueil', 'depenses', 'bilan'].includes(S.view)); if (el.hidden) return;
+  const el = $('esp'), now = espNow(); el.hidden = !(on && ready() && S.proj.length && ['ajouter', 'depenses', 'bilan'].includes(S.view)); if (el.hidden) return;
   const puce = (id, t) => `<button type="button" data-do="esp" data-id="${esc(id ?? '*')}" aria-pressed="${id === now}">${esc(t)}</button>`;
   paint(el, puce(null, 'Tout') + L.balances(list(), S.proj).filter(x => x.n || x.id === now || !S.proj.find(p => p.id === x.id)?.closed).map(x => puce(x.id, espEmo(x.id) + ' ' + espName(x.id))).join('')
     + '<button type="button" class="plus" data-do="proj" aria-label="Nouvel espace">+</button>');
@@ -30,14 +31,15 @@ document.addEventListener('click', ev => {
   const b = ev.target.closest('[data-do]'); if (b && ACT[b.dataset.do]) { ev.preventDefault(); ACT[b.dataset.do](b); }
   if (ev.target === $('dlg')) closeSheet();
 });
-function route() { const v = location.hash.slice(1); S.view = VUES.includes(v) ? v : 'accueil'; window.scrollTo(0, 0); poser(); draw(); }
+function route() { const v = location.hash.slice(1); S.view = VUES.includes(v) ? v : 'accueil'; window.scrollTo(0, 0); entrer(); poser(); draw(); }
+// L'accueil montre toujours l'ensemble ; le tri repart de ce qui est déjà connu
+function entrer() { if (S.view === 'accueil') S.esp = null; if (S.view === 'banque') { S.cartes = false; S.total = 0; S.tard = []; } }
 addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
 
 const App = {
   draw, toast,
   occupe: () => $('dlg').open || !!$('q').value || !!$('amt').value || !!S.lecture?.encours,
-  saisir: () => { location.hash = '#accueil'; },
   start() {
     S.me = Base.moi.cote; S.banque = S.me === 'a'; db = Base.db;
     S.view = VUES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'accueil';

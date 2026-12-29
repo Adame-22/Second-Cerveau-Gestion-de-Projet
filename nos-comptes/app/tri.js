@@ -1,4 +1,4 @@
-// À trier : les achats venus de la banque, regroupés par magasin.
+// Trier : ce qui est déjà connu se valide d'un bouton, le reste passe carte par carte, un magasin à la fois.
 // Ceux de "a" sont apportés chaque matin par Claude ; ceux de "b" viennent d'un relevé PDF, lu sur son téléphone.
 'use strict';
 
@@ -19,8 +19,9 @@ function bankItems() {
   return [...par.values()].filter(i => !S.seen[i.id] && !pris.has(i.id) && i.date >= d).sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : 0));
 }
 function proposal(i) {
-  const s = L.suggest(i, S.rules, L.payees(S.rec, S.me, today())), cat = L.cat(s.cat || i.cat).id, ouvert = id => id === '' || S.proj.some(p => p.id === id && !p.closed);
-  return { split: 'pct', pctA: pctDef(), ...s, cat, label: s.label || i.show || i.label, project: i.partner ? (ouvert(i.project) ? i.project : null) : ouvert(s.project) ? s.project : L.spaceFor(cat, S.proj) };
+  // Une catégorie changée sur la carte l'emporte, avec l'espace qui va avec
+  const choisie = S.catTri[i.id], s = L.suggest(i, S.rules, L.payees(S.rec, S.me, today())), cat = L.cat(choisie || s.cat || i.cat).id, ouvert = id => id === '' || S.proj.some(p => p.id === id && !p.closed);
+  return { split: 'pct', pctA: pctDef(), ...s, cat, label: s.label || i.show || i.label, project: i.partner ? (ouvert(i.project) ? i.project : null) : !choisie && ouvert(s.project) ? s.project : L.spaceFor(cat, S.proj) };
 }
 // Vos comptes, avec les charges fixes des prochains jours : une échéance du 1er est parfois prélevée la veille
 const comptes = () => L.ledger(S.exp, S.rec, L.addDays(today(), 6));
@@ -30,36 +31,50 @@ const aConfirmer = (i, all) => i.partner || i.doute || !!jumeau(i, all) || L.cha
 // Rangé tout seul : votre partage habituel et l'espace de la catégorie, quoi que la règle du magasin ait retenu d'un achat particulier
 const toutSeul = i => { const { cat, label } = proposal(i); return { do: 'share', cat, label, split: 'pct', pctA: pctDef(), project: L.spaceFor(cat, S.proj), seul: true }; };
 
+// Ce que deviendrait le solde si toutes les propositions étaient acceptées
+function apresTri(items, all) {
+  const vus = comptes(), l = items.filter(i => !jumeau(i, vus)).map(i => [i, proposal(i)]).filter(x => x[1].do !== 'perso');
+  return mine(L.balance([...all, ...l.map(([i, p]) => (p.do === 'pay' ? { type: 'remboursement', amount: i.amount, payer: i.out ? S.me : you() } : { type: 'depense', amount: i.amount, payer: S.me, split: p.split, pctA: p.pctA, shareA: p.shareA }))]));
+}
+// Déjà connu : un magasin que tu as déjà rangé, ou un virement dont on sait l'espace. Tout ce qui a l'air d'un doublon ou d'une charge fixe se regarde de près.
+const connu = (i, p) => !S.revoir.has(i.id) && !i.doute && (i.partner ? !S.proj.length || typeof i.project === 'string' && p.project !== null : p.why === 'règle' && (p.do === 'perso' || !L.chargeFixe(i, p.cat, S.rec, S.me)));
+
 function vBanque() {
   if (document.activeElement !== $('since')) $('since').value = depuis();
   $('since').disabled = !S.got.priv;
-  const items = bankItems(), all = comptes(), prop = new Map(items.map(i => [i.id, proposal(i)])), dup = items.map(i => [i, jumeau(i, all)]).filter(x => x[1]), vus = new Set(dup.map(x => x[0].id)), libres = items.filter(i => !vus.has(i.id));
-  $('btxt').textContent = S.banque ? 'Cette page n\'est visible que par toi. Claude y apporte tes nouveaux achats chaque matin.' : 'Cette page n\'est visible que par toi, et tes achats restent sur ton téléphone tant que tu ne les mets pas en commun.';
-  $('relv').hidden = S.banque; if (!S.banque) vReleve(items.length);
+  const items = bankItems(), all = comptes(), tout = list(), prop = new Map(items.map(i => [i.id, proposal(i)])), dup = items.map(i => [i, jumeau(i, all)]).filter(x => x[1]), vus = new Set(dup.map(x => x[0].id)), libres = items.filter(i => !vus.has(i.id));
+  const surs = libres.filter(i => connu(i, prop.get(i.id))), n = mine(L.balance(tout)), neuf = !S.banque && !items.length && !S.lecture && !Object.keys(S.seen).length;
+  // Une carte à la fois : les doublons possibles, puis les magasins. « Plus tard » en renvoie une à la fin.
+  const rang = x => S.tard.indexOf(x.l[0].id), file = [...dup.map(x => ({ l: [x[0]], e: x[1] })), ...L.groupes(libres.filter(i => !surs.includes(i)))].map(x => ({ ...x, r: rang(x) })).sort((x, y) => x.r - y.r);
+  $('btxt').textContent = S.banque ? 'Cette page n\'est visible que par toi. Tes achats arrivent chaque matin.' : 'Cette page n\'est visible que par toi. Tes achats restent sur ton téléphone tant que tu ne les mets pas à deux.';
+  $('relv').hidden = S.banque; if (!S.banque) vReleve(items.length); $('v-banque').classList.toggle('attente', !!items.length && !S.lecture);
+  const pret = ready() && S.got.priv; if (pret) S.total = Math.max(S.total, items.length);
+  paint($('live'), S.total && pret ? `<p><span>${esc(doit(n))}</span><b>${n ? eur(Math.abs(n)) : ''}</b></p><div class="fil" role="progressbar" aria-label="Triés" aria-valuemin="0" aria-valuemax="${S.total}" aria-valuenow="${S.total - items.length}"><i style="width:${((S.total - items.length) / S.total * 100).toFixed(1)}%"></i></div>` : '');
 
-  const doublon = ([i, e]) => {
+  const tard = l => (file.length > 1 ? `<button type="button" class="detail" data-do="b-tard" data-id="${esc(l[0].id)}">Plus tard</button>` : '');
+  const doublon = ({ l: [i], e }) => {
     const quoi = e.tous ? 'ce que vous avez réglé le ' + jourCourt(e.date) : e.type === 'remboursement' ? 'un remboursement noté le ' + jourCourt(e.date) : e.src === 'fixe' ? `« ${e.label} », ta charge fixe de ${monthName(L.ymOf(e.date)).toLowerCase()}${e.amount === i.amount ? '' : ', prévue à ' + eur(e.amount)}` : `« ${e.label || L.cat(e.cat).name} », noté le ${jourCourt(e.date)}`;
-    return `<div class="bk"><div class="h">${icone(i.partner ? 'pay' : e.cat)}<span><b>${esc(i.show || i.label)}</b><small>${esc(sansDouble(`${jourCourt(i.date)}. Ressemble à ${quoi}.`))}</small></span><strong>${eur(i.amount)}</strong></div>
-      <div class="acts"><button type="button" class="on" data-do="b-same" data-id="${esc(i.id)}" data-e="${esc((e.tous || [e.id]).join(' '))}">C'est la même</button><button type="button" data-do="b-other" data-id="${esc(i.id)}">Non, une autre</button></div></div>`;
+    return `<div class="paquet"><article class="carte bk"><div class="haut">${icone(i.partner ? 'pay' : e.cat)}<strong>Déjà noté ?</strong></div><div><p class="gros">${eur(i.amount)}</p><p class="nomc">${esc(i.show || i.label)}</p><small>${esc(sansDouble(`${jourCourt(i.date)}. Ressemble à ${quoi}.`))}</small><p class="liens2">${tard([i])}</p></div></article></div>
+      <div class="deux"><button type="button" class="non" data-do="b-other" data-id="${esc(i.id)}">Non, une autre</button><button type="button" class="oui" data-do="b-same" data-id="${esc(i.id)}" data-e="${esc((e.tous || [e.id]).join(' '))}">C'est la même</button></div>`;
   };
-  // Trois paquets, chacun avec sa proposition : on retire ce qui n'y a pas sa place, puis on valide le reste d'un coup
-  const elle = prenom(you()), PAQUETS = {
-    share: { t: 'En commun ?', s: 'Touche une ligne pour changer sa catégorie ou le partage.', act: 'b-perso', mot: 'Perso', tout: n => (n > 1 ? `Mettre ces ${n} achats en commun` : 'Mettre en commun') },
-    pay: { t: 'Remboursements ?', s: `Tes virements avec ${elle}.`, act: 'b-perso', mot: 'Perso', tout: n => (n > 1 ? `Noter ces ${n} remboursements` : 'Noter ce remboursement') },
-    perso: { t: 'Perso ?', s: `${elle} ne les voit pas.`, act: 'b-share', mot: 'Commun', tout: n => (n > 1 ? `Garder ces ${n} achats pour toi` : 'Garder pour toi') },
+  const infos = (l, p) => {
+    const i = l[0], nom = i.show || i.label, jours = l.length > 3 ? `${l.length} achats depuis le ${jourCourt(l[l.length - 1].date)}` : (l.length > 1 ? `${l.length} achats, ` : '') + l.map(x => jourCourt(x.date)).join(', ');
+    return sansDouble([jours, p.do === 'share' && !(p.split === 'pct' && p.pctA === pctDef()) ? splitText(p) : '', p.do !== 'perso' && p.project ? espName(p.project) : '', p.do === 'share' && p.why === 'règle' && L.ruleKey(p.label) !== L.ruleKey(nom) ? `noté « ${p.label} »` : '', !i.partner && l.some(x => L.chargeFixe(x, p.cat, S.rec, S.me)) ? 'peut-être une charge fixe' : '', l.some(x => x.doute) ? 'montant à vérifier' : ''].filter(Boolean).join(', '));
   };
-  const groupe = (k, l) => {
-    const i = l[0], p = prop.get(i.id), nom = i.show || i.label, ids = esc(l.map(x => x.id).join(' ')), q = PAQUETS[k];
-    const jours = l.length > 3 ? `${l.length} achats depuis le ${jourCourt(l[l.length - 1].date)}` : l.map(x => jourCourt(x.date)).join(', ');
-    const infos = [jours, k === 'share' && !(p.split === 'pct' && p.pctA === pctDef()) ? splitText(p) : '', k !== 'perso' && p.project ? espName(p.project) : '', k === 'share' && p.why === 'règle' && L.ruleKey(p.label) !== L.ruleKey(nom) ? `noté « ${p.label} »` : '', !i.partner && l.some(x => L.chargeFixe(x, p.cat, S.rec, S.me)) ? 'peut-être une charge fixe' : '', l.some(x => x.doute) ? 'montant à vérifier' : ''].filter(Boolean).join(', ');
-    return `<div class="tri"><button type="button" class="fiche" data-do="b-edit" data-id="${ids}">${icone(i.partner ? 'pay' : p.cat)}<span><span class="l">${esc(nom)}</span><small><b>${eur(l.reduce((t, x) => t + x.amount, 0))}</b> ${esc(infos)}</small></span></button><button type="button" class="ghost" data-do="${i.partner ? 'b-perso' : q.act}" data-id="${ids}" aria-label="${q.mot}, ${esc(nom)}">${q.mot}</button></div>`;
+  const somme = l => l.reduce((t, i) => t + i.amount, 0), ids = l => esc(l.map(i => i.id).join(' '));
+  const carte = (l, dessous) => {
+    const i = l[0], p = prop.get(i.id), nom = i.show || i.label;
+    const haut = dessous || i.partner ? '' : `<select data-cat="${ids(l)}" aria-label="Catégorie">${categories().filter(c => !c.off || c.id === p.cat).map(c => opt(c.id, c.name, p.cat)).join('')}</select>`;
+    return `<article class="carte ${dessous ? 'dessous' : p.do}"${dessous ? ' aria-hidden="true"' : ` id="carte" data-do2="${p.do}"`}><div class="haut">${icone(i.partner ? 'pay' : p.cat)}${haut}</div><div><p class="gros">${eur(somme(l))}</p><p class="nomc">${esc(nom)}</p><small>${esc(infos(l, p))}</small>${dessous ? '' : `<p class="liens2"><button type="button" class="detail" data-do="b-edit" data-id="${ids(l)}">Modifier</button>${tard(l)}</p>`}</div></article>`;
   };
-  const paquet = k => {
-    const g = L.groupes(libres.filter(i => prop.get(i.id).do === k)).slice(0, 60), l = g.flatMap(x => x.l), q = PAQUETS[k], lignes = g.map(x => groupe(k, x.l)); if (!l.length) return '';
-    return `<section class="bloc paquet"><header class="hrow"><h3>${q.t}</h3><b class="tot">${eur0(l.reduce((t, i) => t + i.amount, 0))}</b></header><p class="sub">${esc(q.s)}</p><div>${lignes.slice(0, 2).join('')}<div>${lignes.slice(2).join('')}<button type="button" class="${k === 'perso' ? 'ghost' : 'go'} large valider" data-do="b-all" data-k="${k}" data-id="${esc(l.map(i => i.id).join(' '))}">${q.tout(l.length)}</button></div></div></section>`;
+  const pile = () => { const l = file[0].l, pay = l[0].partner; return `<div class="paquet">${file[1] && !file[1].e ? carte(file[1].l, true) : ''}${carte(l)}</div><div class="deux"><button type="button" class="non" data-do="b-perso" data-id="${ids(l)}">${CHEVRON.g}Perso</button><button type="button" class="oui" data-do="${pay ? 'b-pay' : 'b-share'}" data-id="${ids(l)}">${pay ? 'Rembourse' : 'À deux'}${CHEVRON.d}</button></div>`; };
+  const lot = () => {
+    const bloc = (t, l) => (l.length ? `<section><div class="hrow"><h3>${t}</h3><b class="tot">${eur0(somme(l))}</b></div>${L.groupes(l).map(({ l }) => { const i = l[0], p = prop.get(i.id), nom = i.show || i.label; return `<div class="tri"><button type="button" class="fiche" data-do="b-edit" data-id="${ids(l)}">${icone(i.partner ? 'pay' : p.cat)}<span><span class="l">${esc(nom)}</span><small><b>${eur(somme(l))}</b> ${esc(infos(l, p))}</small></span></button><button type="button" class="ghost" data-do="b-revoir" data-id="${ids(l)}" aria-label="Revoir ${esc(nom)}">Revoir</button></div>`; }).join('')}</section>` : '');
+    return `<h2>${surs.length > 1 ? surs.length + ' que je connais déjà' : 'Un que je connais déjà'}</h2>${bloc('À deux', surs.filter(i => prop.get(i.id).do !== 'perso'))}${bloc('Perso', surs.filter(i => prop.get(i.id).do === 'perso'))}<button type="button" class="go large valider" data-do="b-surs" data-id="${ids(surs)}">C'est bon${surs.length > 1 ? ` pour les ${surs.length}` : ''}</button>`;
   };
-  paint($('bank'), (dup.length ? `<section class="bloc"><h3>Déjà dans vos comptes ?</h3><div>${dup.map(doublon).join('')}</div></section>` : '')
-    + (libres.length ? ['share', 'pay', 'perso'].map(paquet).join('') : dup.length || !S.banque && !S.lecture && !Object.keys(S.seen).length ? '' : '<div class="bloc"><p class="empty">Tout est trié.</p></div>'));
+  // Le lot connu d'abord. Une fois les cartes commencées, il attend la fin : l'écran ne change pas de forme au milieu.
+  paint($('bank'), !pret ? '' : surs.length && (!S.cartes || !file.length) ? lot() : file[0]?.e ? doublon(file[0]) : file.length ? pile()
+    : neuf ? '' : `<div class="fini"><h2>Tout est trié</h2><p>${esc(doit(n))}</p>${n ? `<p class="gros">${grand(n)}</p>` : ''}<button type="button" class="go large" data-do="go" data-v="accueil">Retour à l'accueil</button></div>`);
 
   const tj = magasins().filter(m => m.auto).map(m => m.nom), rs = Object.entries(S.rules).sort((x, y) => (x[0] < y[0] ? -1 : 1));
   $('toujt').textContent = tj.length ? tj.join(', ') : 'Choisis des magasins : leurs achats entreront tout seuls dans vos comptes.';
@@ -79,6 +94,7 @@ async function classer(i, p) {
 }
 const ruleOf = (p, avant) => (p.do === 'perso' ? { do: 'perso', label: p.label } : { do: 'share', cat: p.cat, label: p.label, split: p.split === 'amt' ? 'pct' : p.split || 'pct', ...(p.split === 'pct' && p.pctA !== pctDef() ? { pctA: p.pctA } : {}), ...(p.project !== L.spaceFor(p.cat, S.proj) ? { project: p.project || '' } : {}), ...(avant?.do === 'share' && avant.auto !== undefined ? { auto: avant.auto } : {}) });
 async function trier(pairs, msg, { apprendre = true, defaire = null } = {}) {
+  if (S.view === 'banque' && $('carte')) S.cartes = true; // une règle apprise en route ne ramène pas le lot connu au milieu des cartes
   const faits = [];
   for (const [i, p] of pairs) { const r = await classer(i, p); if (r) faits.push([i, r]); }
   if (!faits.length) return draw();
@@ -172,10 +188,20 @@ const choisis = b => { const ids = new Set(b.dataset.id.split(' ')); return bank
 function classerGroupe(b, k) {
   const l = choisis(b); if (!l.length) return;
   const p = proposal(l[0]), somme = eur(l.reduce((n, i) => n + i.amount, 0)), nom = k === 'perso' ? l[0].show || l[0].label : p.label;
-  trier(l.map(i => [i, { ...proposal(i), do: k }]), k === 'pay' ? 'Remboursement noté' : `${nom} ${k === 'perso' ? ': perso' : 'en commun, ' + somme}`);
+  return trier(l.map(i => [i, { ...proposal(i), do: k }]), k === 'pay' ? 'Remboursement noté' : `${nom} ${k === 'perso' ? ': perso' : 'à deux, ' + somme}`);
 }
+// La carte part du côté choisi, puis la ligne est rangée. Si l'écriture échoue, la carte revient.
+let enVol = false;
+async function lancer(b, sens, k) {
+  if (enVol) return; enVol = true; const el = $('carte');
+  if (el) { el.classList.remove('share', 'pay', 'perso'); el.classList.add('part', k); el.style.transform = `translateX(${sens * 130}%) rotate(${sens * 12}deg)`; el.style.opacity = 0; }
+  try { if (el && !matchMedia('(prefers-reduced-motion:reduce)').matches) await new Promise(r => setTimeout(r, 180)); await classerGroupe(b, k); }
+  finally { enVol = false; setTimeout(() => { if (el?.isConnected) reposer(el); }, 60); }
+}
+function reposer(el) { el.classList.remove('share', 'pay', 'perso', 'part'); el.classList.add(el.dataset.do2); el.style.transform = el.style.opacity = ''; }
+
 Object.assign(ACT, {
-  'b-share': b => classerGroupe(b, 'share'), 'b-perso': b => classerGroupe(b, 'perso'), 'b-pay': b => classerGroupe(b, 'pay'),
+  'b-share': b => lancer(b, 1, 'share'), 'b-perso': b => lancer(b, -1, 'perso'), 'b-pay': b => lancer(b, 1, 'pay'),
   'b-edit': b => {
     const l = choisis(b); if (!l.length) return; const i = l[0], p = proposal(i), payer = i.partner && !i.out ? you() : S.me, d = { label: p.label, amount: i.amount, date: i.date, payer, split: p.split || 'pct', pctA: p.pctA, cat: p.cat, project: p.project ?? '' };
     if (i.partner) sheet('pay', { ...d, project: p.project ?? payEsp(payer, i.amount) }, i); else if (l.length > 1) sheet('lot', { ...d, l, nom: i.show || i.label }); else sheet('exp', d, i);
@@ -193,12 +219,12 @@ Object.assign(ACT, {
     });
   },
   'b-other': b => { S.autre.add(b.dataset.id); draw(); },
+  'b-tard': b => { S.cartes = true; S.tard = [...S.tard.filter(x => x !== b.dataset.id), b.dataset.id]; draw(); },
+  'b-revoir': b => { for (const id of b.dataset.id.split(' ')) S.revoir.add(id); draw(); },
   // Le bouton porte les lignes qu'il affichait : rien d'arrivé entre-temps n'est validé sans avoir été vu
-  'b-all': b => {
-    const k = b.dataset.k, pairs = choisis(b).map(i => [i, proposal(i)]).filter(p => p[1].do === k), n = pairs.length, somme = eur(pairs.reduce((t, p) => t + p[0].amount, 0)); if (!n) return;
-    const msg = k === 'perso' ? `${pl(n, 'achat gardé', 'achats gardés')} pour toi` : k === 'pay' ? pl(n, 'remboursement noté', 'remboursements notés') : `${pl(n, 'achat')} en commun, ${somme}`;
-    if (k === 'share' && n > 5) return sheet('all', { pairs, msg, text: `${pl(n, 'achat')}, soit <b>${somme}</b>. ${esc(prenom(you()))} les verra dans vos comptes.` });
-    trier(pairs, msg, { apprendre: false });
+  'b-surs': async b => {
+    const l = choisis(b).map(i => [i, proposal(i)]); if (!l.length || b.disabled) return; b.disabled = true; S.cartes = true;
+    const deux = l.filter(x => x[1].do !== 'perso').length; await trier(l, `${pl(l.length, 'rangé')}${deux && deux < l.length ? `, dont ${deux} à deux` : ''}`, { apprendre: false, defaire: () => { S.cartes = false; draw(); } }); b.disabled = false; scrollTo(0, 0);
   },
   'rule-del': b => { const avant = S.rules, { [b.dataset.k]: _, ...reste } = S.rules; saveRules(reste).then(ok => ok && toast('Oublié', () => saveRules(avant))); },
   toujours: () => sheet('toujours', { l: magasins() }),
@@ -206,3 +232,18 @@ Object.assign(ACT, {
 });
 $('since').onchange = () => { const v = $('since').value; if (!L.validDate(v)) return; S.prefs = { ...S.prefs, since: v }; write('set', priv('prefs'), S.prefs); draw(); };
 $('pdf').onchange = async () => { const l = [...$('pdf').files]; $('pdf').value = ''; await importer(l); };
+
+// ---- glisser : à droite à deux, à gauche perso ----
+{
+  let el = null, x0 = 0, dx = 0;
+  const bank = $('bank'), choix = d => document.querySelector(`#bank .deux ${d > 0 ? '.oui' : '.non'}`);
+  bank.addEventListener('pointerdown', ev => { const c = ev.target.closest('#carte'); if (!c || enVol || ev.button || ev.target.closest('select,button')) return; el = c; x0 = ev.clientX; dx = 0; c.setPointerCapture(ev.pointerId); });
+  bank.addEventListener('pointermove', ev => {
+    if (!el) return; dx = ev.clientX - x0; el.style.transform = `translateX(${dx}px) rotate(${dx / 26}deg)`;
+    const loin = Math.abs(dx) > 40, k = !loin ? el.dataset.do2 : dx < 0 ? 'perso' : 'share'; el.classList.remove('share', 'pay', 'perso'); el.classList.add(k);
+  });
+  const lacher = ev => { if (!el) return; const c = el; el = null; if (ev.type === 'pointerup' && Math.abs(dx) > 85 && c.isConnected) choix(dx)?.click(); else reposer(c); };
+  bank.addEventListener('pointerup', lacher); bank.addEventListener('pointercancel', lacher);
+  bank.addEventListener('change', ev => { const s = ev.target.closest('[data-cat]'); if (s) { for (const id of s.dataset.cat.split(' ')) S.catTri[id] = s.value; draw(); } });
+  document.addEventListener('keydown', ev => { if (S.view === 'banque' && $('carte') && !$('dlg').open && document.activeElement?.tagName !== 'SELECT' && document.activeElement?.tagName !== 'INPUT' && /^Arrow(Left|Right)$/.test(ev.key)) choix(ev.key === 'ArrowRight' ? 1 : -1)?.click(); });
+}
