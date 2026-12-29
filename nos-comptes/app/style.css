@@ -109,8 +109,8 @@ nav a[aria-current]{color:var(--a)}nav a[aria-current] svg{stroke-width:2.6}
 .bk .acts{margin:0;flex-wrap:nowrap}.bk .acts button{flex:1 1 0;background:var(--soft);padding:0 10px}.bk .acts .on{background:var(--ink);color:var(--bg)}
 .tri{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:5px 0}.tri .ghost{min-width:92px;padding:0 12px}
 .fiche{display:grid;grid-template-columns:46px minmax(0,1fr);gap:14px;align-items:center;text-align:left;padding:5px 0;border-radius:0;font-weight:450}.fiche .l{font-weight:600;overflow-wrap:anywhere;line-height:1.3}.tri small b{color:var(--ink);font-weight:700;font-size:16px;margin-right:4px;font-variant-numeric:tabular-nums}
-/* Le bouton suit l'écran, mais jamais au-dessus des deux premières lignes : la marge le retient, l'autre l'annule */
-.paquet>.corps{margin-bottom:-150px}.valider{position:sticky;bottom:calc(var(--bar) + 8px + env(safe-area-inset-bottom));z-index:1;min-height:54px;margin-top:158px;box-shadow:0 0 0 8px var(--bg)}
+/* Le bouton suit l'écran, mais il vit après la deuxième ligne : il ne cache donc jamais les deux premières */
+.valider{position:sticky;bottom:calc(var(--bar) + 8px + env(safe-area-inset-bottom));z-index:1;min-height:54px;margin-top:8px;box-shadow:0 0 0 8px var(--bg)}
 body:has(#v-banque:not([hidden])) #toast{bottom:calc(var(--bar) + 74px + env(safe-area-inset-bottom))}
 .relv{display:grid;gap:12px}.fichier{position:relative;display:grid;place-items:center;min-height:54px;border-radius:14px;font-weight:650;cursor:pointer;overflow:hidden}.fichier input{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%}.fichier:focus-within{outline:2.5px solid var(--a);outline-offset:2px}.fichier.attend{opacity:.6;pointer-events:none}
 .etapes{margin:0;padding:0 0 0 1.3em;display:grid;gap:6px}.bon,.alerte{font-weight:600}.bon{color:var(--a)}.alerte,.err{color:var(--alerte)}.err{font-weight:600}

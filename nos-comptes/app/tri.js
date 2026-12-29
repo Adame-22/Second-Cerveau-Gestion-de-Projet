@@ -55,8 +55,8 @@ function vBanque() {
     return `<div class="tri"><button type="button" class="fiche" data-do="b-edit" data-id="${ids}">${icone(i.partner ? 'pay' : p.cat)}<span><span class="l">${esc(nom)}</span><small><b>${eur(l.reduce((t, x) => t + x.amount, 0))}</b> ${esc(infos)}</small></span></button><button type="button" class="ghost" data-do="${i.partner ? 'b-perso' : q.act}" data-id="${ids}" aria-label="${q.mot}, ${esc(nom)}">${q.mot}</button></div>`;
   };
   const paquet = k => {
-    const g = L.groupes(libres.filter(i => prop.get(i.id).do === k)).slice(0, 60), l = g.flatMap(x => x.l), q = PAQUETS[k]; if (!l.length) return '';
-    return `<section class="bloc paquet"><header class="hrow"><h3>${q.t}</h3><b class="tot">${eur0(l.reduce((t, i) => t + i.amount, 0))}</b></header><p class="sub">${esc(q.s)}</p><div class="corps">${g.map(x => groupe(k, x.l)).join('')}</div><button type="button" class="${k === 'perso' ? 'ghost' : 'go'} large valider" data-do="b-all" data-k="${k}" data-id="${esc(l.map(i => i.id).join(' '))}">${q.tout(l.length)}</button></section>`;
+    const g = L.groupes(libres.filter(i => prop.get(i.id).do === k)).slice(0, 60), l = g.flatMap(x => x.l), q = PAQUETS[k], lignes = g.map(x => groupe(k, x.l)); if (!l.length) return '';
+    return `<section class="bloc paquet"><header class="hrow"><h3>${q.t}</h3><b class="tot">${eur0(l.reduce((t, i) => t + i.amount, 0))}</b></header><p class="sub">${esc(q.s)}</p><div>${lignes.slice(0, 2).join('')}<div>${lignes.slice(2).join('')}<button type="button" class="${k === 'perso' ? 'ghost' : 'go'} large valider" data-do="b-all" data-k="${k}" data-id="${esc(l.map(i => i.id).join(' '))}">${q.tout(l.length)}</button></div></div></section>`;
   };
   paint($('bank'), (dup.length ? `<section class="bloc"><h3>Déjà dans vos comptes ?</h3><div>${dup.map(doublon).join('')}</div></section>` : '')
     + (libres.length ? ['share', 'pay', 'perso'].map(paquet).join('') : dup.length || !S.banque && !S.lecture && !Object.keys(S.seen).length ? '' : '<div class="bloc"><p class="empty">Tout est trié.</p></div>'));
