@@ -35,6 +35,7 @@ createdb essai && psql -v ON_ERROR_STOP=1 -d essai -f tests/droits.sql   # droit
 Deux places, `a` et `b`, et personne d'autre : l'inscription libre est fermée. On entre avec un lien personnel (`/#invite=…`, une seule utilisation, 7 jours), puis un e-mail et un mot de passe. Aucun e-mail n'est envoyé.
 
 - `a` invite `b`, ou refait son accès, depuis Réglages.
+- Refaire un accès change le mot de passe, ce qui déconnecte les anciens appareils (vérifié en ligne).
 - Pour `a` : `select interne.creer_code('a');` dans la base, puis ouvrir `/#invite=<code>`.
 
 ## Données

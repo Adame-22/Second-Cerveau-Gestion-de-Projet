@@ -7,7 +7,6 @@ do $$ begin
 end $$;
 create schema auth; create schema extensions; create extension pgcrypto schema extensions;
 create table auth.users (id uuid primary key default gen_random_uuid(), email text);
-create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid references auth.users on delete cascade);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth, public to anon, authenticated, service_role; grant execute on function auth.uid() to public;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
@@ -61,10 +60,9 @@ begin
   perform t.dit(t.fait(au, ub, 'select count(*) from public.appareils') = '0', 'b ne voit pas le téléphone de a');
   perform t.dit(t.fait(au, ua, 'select ' || f) = 'refus', 'réservé au serveur : ' || f) from unnest(array['public.cle_push()', 'public.place_voir(''x'')', 'public.place_prendre(''x'', gen_random_uuid())', 'interne.creer_code(''a'')', '(select count(*) from interne.places)', 'interne.ajouter(''x'', 1, ''a'')']) f;
 
-  cb := t.fait(au, ua, 'select public.inviter()'); insert into auth.sessions (user_id) values (ub), (ua);
+  cb := t.fait(au, ua, 'select public.inviter()');
   perform t.dit((public.place_voir(cb) ->> 'user_id')::uuid = ub, 'nouvel accès : compte reconnu');
   perform t.dit(not public.place_prendre(cb, ua) and public.place_prendre(cb, ub), 'la place de b ne va qu''à b');
-  perform t.dit((select count(*) = 1 and bool_and(user_id = ua) from auth.sessions), 'anciens appareils de b déconnectés');
   insert into public.commun (col, id, data) values ('config', 'couple', '{"a":{"name":"A"},"b":{"name":"B"},"pctA":60}');
   perform set_config('request.jwt.claim.sub', '', true); perform interne.ajouter('Courses', 54.30, 'b');
   perform t.dit((select data ->> 'amount' = '5430' and data ->> 'pctA' = '60' and par = 'claude' from public.commun where data ->> 'src' = 'claude'), 'ajout par Claude');

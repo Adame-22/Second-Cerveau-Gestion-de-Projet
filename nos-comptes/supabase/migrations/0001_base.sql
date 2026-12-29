@@ -138,9 +138,7 @@ language plpgsql security definer set search_path = ''
 as $$ begin
   update interne.places set user_id = p_user, code_hash = null, code_expire = null, email_attendu = null
     where code_hash = interne.hache(p_code) and code_expire > now() and (user_id is null or user_id = p_user);
-  if not found then return false; end if;
-  delete from auth.sessions where user_id = p_user; -- un accès refait ferme les anciens appareils
-  return true;
+  return found; -- les anciens appareils sont déconnectés par Supabase Auth, au changement de mot de passe
 end $$;
 
 create function public.cle_push(p_valeur jsonb default null) returns jsonb
