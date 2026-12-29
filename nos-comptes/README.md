@@ -62,7 +62,7 @@ Montants en centimes entiers. Table `commun` (`col`, `id`, `data`) pour ce qui e
 | `projects` | Les espaces : `{name, budget, closed, cats, emoji}`. `cats` : catégories qui y sont rangées d'office |
 | `categories` | `{name, emoji, hue, budget, mots, off, at}`. Même `id` qu'une catégorie d'origine : elle la modifie ; sinon elle s'ajoute |
 
-`perso` contient `prefs`, `rules` (règles apprises, par magasin ; `auto` : toujours en commun), `seen` (lignes déjà triées) et `inbox` (`{at, items}`, lignes de banque à trier ; `project` y indique l'espace d'un virement entre vous deux).
+`perso` contient `prefs`, `rules` (règles apprises, par magasin ; `auto` : toujours en commun), `seen` (lignes déjà triées) et `inbox` (`{at, items}`, lignes de banque à trier ; `project` y indique l'espace d'un virement entre vous deux ; vide, le virement se décide sur sa carte).
 
 Les achats de `b` et ses règles ne sont pas en base : ils restent sur son téléphone (`localStorage`, clé `nc:tri`), effacés à la déconnexion. Une ligne d'un relevé dont le total n'a pas pu être vérifié y porte `doute` : elle ne se range jamais toute seule. La base ne garde d'elle que des empreintes de lignes triées, pour ne pas les reproposer.
 
