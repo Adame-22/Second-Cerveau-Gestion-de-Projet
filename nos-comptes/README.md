@@ -51,7 +51,7 @@ Montants en centimes entiers. Table `commun` (`col`, `id`, `data`) pour ce qui e
 | `recurring` | `{label, cat, payer, split, pctA, day, from, to, every, project, steps:[{from, amount}]}` |
 | `projects` | Les espaces : `{name, budget, closed, cats}`. `cats` : catégories qui y sont rangées d'office |
 
-`perso` contient `prefs`, `rules` (règles apprises), `seen` (lignes déjà triées) et `inbox` (`{at, items}`, lignes de banque à trier).
+`perso` contient `prefs`, `rules` (règles apprises), `seen` (lignes déjà triées) et `inbox` (`{at, items}`, lignes de banque à trier ; `project` y indique l'espace d'un virement entre vous deux).
 
 - `type` : `depense`, `remboursement` (`payer` a rendu l'argent) ou `solde` (`payer` est la personne à qui l'on doit).
 - `split` : `pct` (selon `pctA`), `a` ou `b` (tout pour une personne), `amt` (`shareA` centimes pour `a`).
