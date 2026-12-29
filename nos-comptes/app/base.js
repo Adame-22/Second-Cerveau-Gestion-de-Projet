@@ -103,8 +103,9 @@ const Base = (() => {
       // Un autre onglet a déjà envoyé cette ligne : ne pas la rejouer par-dessus une plus récente
       const parti = file.filter(o => o.garde && localStorage.getItem(o.k) === null); if (parti.length) { retirer(parti); continue; }
       const t = versTable(file[0].path).table, lot = [file[0]];
-      if (!seul && file[0].op === 'set') for (const o of file.slice(1, 50)) { if (o.op !== 'set' || versTable(o.path).table !== t || lot.some(x => x.path === o.path)) break; lot.push(o); }
-      const r = await envoyer(lot);
+      if (!seul && file[0].op !== 'delete') for (const o of file.slice(1, 50)) { if (o.op === 'delete' || versTable(o.path).table !== t || lot.some(x => x.path === o.path)) break; lot.push(o); }
+      // Une correction partielle s'ajoute à la version la plus récente : on relit d'abord, l'autre a pu écrire pendant une coupure
+      const r = lot.some(o => o.op === 'update') && !await recharger() ? { error: {}, status: 0 } : await envoyer(lot);
       if (!r.error) { coupe = false; retirer(lot); lot.forEach(o => o.ok?.()); cacher(); continue; }
       if (ABSENT(r)) { coupe = r.status !== 401; if (r.status === 401) verifier(); lot.forEach(o => !o.garde && o.non?.({ code: 'unavailable' })); if (!lot[0].garde) retirer(lot); tVider = setTimeout(vider, 15000); break; }
       if (lot.length > 1) { seul = true; continue; } // une ligne du lot est refusée : les envoyer une par une pour savoir laquelle

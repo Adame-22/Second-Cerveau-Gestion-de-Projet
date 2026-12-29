@@ -1,2 +1,3 @@
 supabase.js : @supabase/supabase-js 2.121.0, dist/umd (licence MIT, https://github.com/supabase/supabase-js)
 snpro.woff2 : police SN Pro, sous-ensemble latin (licence SIL OFL 1.1, https://github.com/supernotes/sn-pro)
+pdf.js, pdf.worker.js : pdfjs-dist 6.5.438, legacy/build (licence Apache 2.0, https://github.com/mozilla/pdf.js), chargés seulement pour lire un relevé

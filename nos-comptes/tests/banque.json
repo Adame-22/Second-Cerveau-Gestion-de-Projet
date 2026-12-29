@@ -1,0 +1,62 @@
+{
+  "noms": [
+    ["CB CARREFOUR CITY FACT 221226", "Carrefour City", "carrefour city", "carrefour"],
+    ["CB*4512 LE PETIT BISTROT FACT 050127", "4512 Le Petit Bistrot", "le petit", ""],
+    ["PRLV SEPA EDF CLIENTS PARTICULIERS - MANDAT 123", "Edf Clients Particuliers", "edf clients", ""],
+    ["VIR INST VERS Léa Martin", "Léa Martin", "lea martin", ""],
+    ["VIREMENT DE SAM", "Sam", "sam", ""],
+    ["ACHAT CB PICARD 12", "Cb Picard 12", "cb picard", ""],
+    ["PAIEMENT PICARD SURGELES", "Picard Surgeles", "picard surgeles", "picard"],
+    ["123456 SARL L'ATELIER DU PAIN", "L'Atelier Du Pain", "l atelier", ""],
+    ["12345**67 McDonald's", "Mcdonald'S", "mcdonald s", "mcdonald"],
+    ["CB SAS GARAGE-MARTIN", "Garage-Martin", "garage martin", ""],
+    ["PHARMACIE DU PARC", "Pharmacie Du Parc", "pharmacie du", ""],
+    ["  *CB. ÉPICERIE  FINE*LUNE ", "Épicerie Fine Lune", "epicerie fine", ""],
+    ["TOTAL ENERGIES 4321", "Total Energies 4321", "total energies", ""],
+    ["Jow", "Jow", "jow", ""],
+    ["1234", "1234", "", ""],
+    ["CB", "Cb", "cb", ""],
+    ["CŒUR DE VILLE", "Cœur De Ville", "c ur", ""],
+    ["CB TOTALENERGIES VALMONT FACT 010127", "Totalenergies Valmont", "totalenergies valmont", "totalenergies"],
+    ["CB DOCTEUR LUNE FACT 010127", "Docteur Lune", "docteur lune", ""],
+    ["CB CARREFOUR VOYAGES FACT 010127", "Carrefour Voyages", "carrefour voyages", ""],
+    ["CB SOLMAR FACT 010127", "Solmar", "solmar", ""]
+  ],
+  "regles": {
+    "carrefour": { "do": "share", "cat": "courses", "label": "Carrefour", "split": "pct", "auto": true },
+    "carrefour city": { "do": "share", "cat": "courses" },
+    "carrefour voyages": { "do": "perso" },
+    "carrefour drive": { "do": "share", "auto": false },
+    "jow": { "do": "share", "cat": "courses", "auto": true },
+    "lidl": { "do": "share", "cat": "courses", "auto": true },
+    "zolya": { "do": "share", "cat": "courses", "auto": true, "tout": true },
+    "solmar": { "do": "share", "cat": "courses", "auto": true },
+    "docteur": { "do": "share", "cat": "sante", "auto": true },
+    "picard": { "do": "perso", "auto": true },
+    "ikea ville": { "do": "share", "cat": "maison" },
+    "station lune": { "do": "share", "cat": "transport", "auto": true }
+  },
+  "auto": {
+    "Carrefour Ville": true, "Carrefour City 12": true, "Carrefour Voyages": false, "Carrefour Banque": false, "Carrefour Drive": false, "Jow": true, "Jow Lyon": false,
+    "Jowell": false, "Lidl": true, "Lidl Valmont": true, "Zolya": true, "Zolya Valmont": true, "Solmar": true, "Solmar Valmont": false,
+    "Docteur": true, "Docteur Lune": false, "Picard Surgeles": false, "Ikea Ville": false, "Station Lune": true, "Station Soleil": false, "": false
+  },
+  "charges": [
+    ["EDF", "Edf Clients Particuliers", true],
+    ["Électricité", "Edf Clients Particuliers", false],
+    ["Crèche", "Creche Les Lutins", true],
+    ["Cantines", "Cantine De Valmont", true],
+    ["Charges appart", "Appart Lune", false],
+    ["Box internet", "Internet Plus", true],
+    ["TV", "Tv Plus", false],
+    ["Prêt n°12", "N 12 Lune", false],
+    ["L'eau", "Eau De Montval", true],
+    ["", "", false]
+  ],
+  "marchands": {
+    "CB SAM PIZZA FACT 010127": true, "CB*4512 SAM": true, "PAIEMENT PAR CARTE X1234 SAM PIZZA": true, "PAIEMENT PSC 0101 SAM PIZZA": true,
+    "FACTURE CARTE DU 010127 SAM PIZZA": true, "Carte X1234 01/01": true, "ACHAT CB SAM PIZZA": true, "PRLV SEPA SAM ASSURANCES": true,
+    "Prélèvement de Sam Énergie": true, "VIR INST SAM MARTIN": false, "VIREMENT EN VOTRE FAVEUR SAM MARTIN": false, "Paiement de Sam Martin": false,
+    "Paiement à Sam Martin": false, "SAM MARTIN": false, "CARTERIE SAM": false, "": false
+  }
+}
