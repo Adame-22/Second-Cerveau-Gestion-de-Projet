@@ -37,7 +37,7 @@
     if (r.erreur === 'code') { if (await Base.ouvrir() === 'ok') return dedans(); return message('Lien expiré', REFUS.code, 'Se connecter', () => { ecran('login'); }); }
     if (r.erreur) return message('Oups', REFUS[r.erreur] || REFUS.serveur, 'Réessayer', () => location.reload());
     const toi = r.noms?.[r.cote] || '', autre = r.noms?.[r.cote === 'a' ? 'b' : 'a'] || '';
-    $('ehero').className = 'hero ' + r.cote; $('ewho').textContent = 'Bienvenue'; $('esum').textContent = toi || 'Nos comptes';
+    $('ewho').textContent = 'Bienvenue'; $('esum').textContent = toi || 'Nos comptes';
     $('jt').textContent = r.existe ? 'Refaire ton accès' : 'Crée ton accès';
     $('js').textContent = r.existe ? 'Choisis un nouveau mot de passe. Tes anciens appareils seront déconnectés.' : r.cote === 'b' && autre ? `${autre} t'invite à partager vos comptes. Choisis de quoi te connecter, et c'est tout.` : 'Choisis de quoi te connecter, et c\'est tout.';
     $('join').querySelector('[type=submit]').textContent = r.existe ? 'Enregistrer' : 'Créer mon accès';

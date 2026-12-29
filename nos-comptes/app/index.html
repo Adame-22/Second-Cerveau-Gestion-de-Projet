@@ -6,24 +6,25 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
-<meta name="theme-color" content="#15121f" media="(prefers-color-scheme:dark)">
+<meta name="theme-color" content="#0f1713" media="(prefers-color-scheme:dark)">
 <title>Nos comptes</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icones/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icones/180.png">
-<link rel="preload" href="vendor/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/snpro.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top" id="top" hidden>
-  <h1>Nos comptes</h1>
+  <h1><i class="duo"><i></i><i></i></i>Nos comptes</h1>
+  <div id="esp" class="esp" role="group" aria-label="Espaces" hidden></div>
   <nav id="nav" aria-label="Vues">
-    <a href="#accueil" data-v="accueil"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span>Accueil</span></a>
-    <a href="#depenses" data-v="depenses"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>Dépenses</span></a>
+    <a href="#accueil" data-v="accueil"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Ajouter</span></a>
+    <a href="#depenses" data-v="depenses"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Dépenses</span></a>
     <a href="#banque" data-v="banque" hidden><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5zM5 9v8M10 9v8M14 9v8M19 9v8M3 20h18"/></svg><span>Banque</span><b id="badge" hidden></b></a>
     <a href="#bilan" data-v="bilan"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Bilan</span></a>
-    <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Réglages</span></a>
   </nav>
+  <a href="#reglages" data-v="reglages" class="gear" aria-label="Réglages"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></a>
 </header>
 
 <p id="notice" role="status" hidden></p>
@@ -31,7 +32,7 @@
 
 <main>
 <section id="v-entree" hidden>
-  <div class="hero z" id="ehero"><div class="in"><div class="who" id="ewho">À deux</div><div class="sum" id="esum">Nos comptes</div></div></div>
+  <div class="porte" id="ehero"><i class="duo"><i></i><i></i></i><p id="ewho">À deux</p><h1 id="esum">Nos comptes</h1></div>
   <div class="wrap entree">
     <form id="login" class="stack" hidden>
       <h2>Se connecter</h2>
@@ -54,22 +55,19 @@
 </section>
 
 <section id="v-accueil" class="view" hidden>
-  <div id="hero" class="hero" aria-live="polite"></div>
-  <div class="wrap two">
-    <div>
-      <form id="quick" class="quick" autocomplete="off">
-        <label for="q">Ajouter une dépense</label>
-        <div class="line"><input id="q" type="text" enterkeyhint="done" placeholder="courses 54,30 hier"><button class="go" type="submit">Ajouter</button></div>
-        <div id="qp" class="preview" aria-live="polite"></div>
-        <div class="acts">
-          <button type="button" class="ghost" data-do="new">Saisie détaillée</button>
-          <button type="button" class="ghost" data-do="new-pay">Remboursement</button>
-        </div>
-      </form>
-      <div id="nudges"></div>
-    </div>
-    <div><h2>Dernières lignes</h2><div id="recent"></div></div>
+  <div class="saisie" id="saisie">
+    <div id="hero" class="hero" aria-live="polite"></div>
+    <div id="nudges"></div>
+    <form id="quick" autocomplete="off">
+      <label class="mt" id="mt"><input id="amt" inputmode="none" aria-label="Montant en euros" placeholder="0"><span>€</span></label>
+      <div class="nom"><input id="q" type="text" enterkeyhint="done" maxlength="120" aria-label="Nom, ou une phrase" placeholder="Un nom, si tu veux"><button class="go" type="submit" id="qok">Ajouter</button></div>
+      <div id="qp" class="preview" aria-live="polite"></div>
+    </form>
+    <div id="qui" class="qui"></div>
+    <div id="tuiles" class="tuiles" role="group" aria-label="Ajouter dans une catégorie"></div>
+    <div id="pave" class="pave" role="group" aria-label="Pavé numérique"></div>
   </div>
+  <div class="suite"><h2>Dernières lignes</h2><div id="recent"></div></div>
 </section>
 
 <section id="v-depenses" class="view wrap" hidden>
@@ -93,7 +91,7 @@
 <section id="v-bilan" class="view wrap" hidden>
   <div class="mon"><button class="ghost sq" data-do="month" data-n="-1" aria-label="Mois précédent">‹</button><h2 id="mname"></h2><button class="ghost sq" data-do="month" data-n="1" aria-label="Mois suivant">›</button></div>
   <div id="stats"></div>
-  <div class="hrow"><h2>Projets</h2><button class="ghost" data-do="proj">Nouveau projet</button></div>
+  <div class="hrow"><h2>Vos espaces</h2><button class="ghost" data-do="proj">Nouvel espace</button></div>
   <div id="projs"></div>
 </section>
 

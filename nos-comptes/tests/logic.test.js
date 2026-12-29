@@ -85,3 +85,18 @@ test('petit repas : proposé en perso, grand repas en commun, numéro de termina
   assert.equal(L.suggest({ label: 'Brioche', cat: 'resto', amount: 1161 }, {}).do, 'perso');
   assert.equal(L.suggest({ label: 'Trattoria', cat: 'resto', amount: 4200 }, {}).do, 'share');
 });
+test('espaces : un solde chacun, rangement par catégorie, tout régler', () => {
+  const spaces = [{ id: 'p1', name: 'Appart', cats: ['logement', 'factures'] }, { id: 'p2', name: 'Voyage', cats: ['voyage'], closed: true }];
+  const l = [exp({}), exp({ project: 'p1', payer: 'b', amount: 90000 }), exp({ project: 'p2', amount: 2000 }), exp({ project: 'parti', amount: 400 })];
+  assert.deepEqual(l.map(e => L.spaceOf(e, spaces)), ['', 'p1', 'p2', '']); // un espace supprimé retombe dans la base
+  assert.deepEqual(L.balances(l, spaces), [{ id: '', n: 700 }, { id: 'p1', n: -45000 }, { id: 'p2', n: 1000 }]);
+  assert.equal(L.balances(l, spaces).reduce((t, x) => t + x.n, 0), L.balance(l));
+  assert.deepEqual(['factures', 'voyage', 'resto'].map(c => L.spaceFor(c, spaces)), ['p1', '', '']); // un espace fermé ne reçoit plus rien
+  const r = L.settlements(l, spaces); assert.deepEqual(r.map(x => [x.project, x.payer, x.amount]), [['', 'b', 700], ['p1', 'a', 45000], ['p2', 'b', 1000]]);
+  assert.ok(L.balances([...l, ...r], spaces).every(x => x.n === 0)); assert.deepEqual(L.settlements([...l, ...r], spaces), []);
+  const csv = L.toCsv([l[1]], { a: 'Sam', b: 'Léa' }, () => 'Appart').trim().split(/\r?\n/); assert.match(csv[0], /Espace"?$/); assert.match(csv[1], /Appart"?$/);
+});
+test('catégorie bébé', () => {
+  for (const t of ['couches', 'crèche', 'Vinted bb', 'poussette']) assert.equal(L.guessCat(t), 'bebe', t);
+  assert.notEqual(L.guessCat('barbecue BBQ'), 'bebe');
+});

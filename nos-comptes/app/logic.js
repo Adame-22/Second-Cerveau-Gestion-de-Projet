@@ -17,13 +17,14 @@
     ['voyage', 'Voyages', /airbnb|booking|h[oô]tel|\bvol\b|avion|vacances|week-?end|voyage|camping|g[iî]te|transavia|easyjet/i],
     ['abos', 'Abonnements', /netflix|spotify|disney|canal ?\+|prime video|youtube|deezer|icloud|abonnement|anthropic|openai/i],
     ['sante', 'Santé', /pharma|m[eé]decin|docteur|doctolib|dentiste|mutuelle|kin[eé]|sant[eé]\b/i],
+    ['bebe', 'Bébé', /b[eé]b[eé]s?\b|\bbb\b|\bcouches\b|cr[eè]che|poussette|biberon|nounou/i],
     ['cadeaux', 'Cadeaux', /cadeau|anniversaire|no[eë]l\b|fleur/i],
     ['animaux', 'Animaux', /v[eé]t[eé]rinaire|croquette|zooplus|\bchat\b|\bchien\b|animal/i],
     ['autre', 'Autre', null],
   ];
   const CAT_NAME = Object.fromEntries(CATS.map(c => [c[0], c[1]]));
   // Catégories qu'un couple partage en général : sert seulement à proposer, jamais à décider.
-  const SHARED = new Set(['courses', 'resto', 'logement', 'factures', 'maison', 'sorties', 'voyage', 'animaux']);
+  const SHARED = new Set(['courses', 'resto', 'logement', 'factures', 'maison', 'sorties', 'voyage', 'bebe', 'animaux']);
 
   const other = p => (p === 'a' ? 'b' : 'a');
   const pad = n => String(n).padStart(2, '0');
@@ -68,6 +69,16 @@
     return e.payer === 'a' ? e.amount : -e.amount; // remboursement ou solde repris
   }
   const balance = list => list.reduce((n, e) => n + effectA(e), 0);
+
+  // ---- espaces ----
+  // Chaque ligne est dans un seul espace. '' est l'espace de base : il reprend aussi les lignes d'un espace supprimé.
+  const spaceOf = (e, spaces) => (e.project && spaces.some(p => p.id === e.project) ? e.project : '');
+  const balances = (list, spaces) => ['', ...spaces.map(p => p.id)].map(id => ({ id, n: balance(list.filter(e => spaceOf(e, spaces) === id)) }));
+  // Où ranger d'office une dépense de cette catégorie
+  const spaceFor = (cat, spaces) => spaces.find(p => !p.closed && Array.isArray(p.cats) && p.cats.includes(cat))?.id || '';
+  // Un remboursement par espace déséquilibré : après ça, tous sont à zéro, et la somme est le solde total.
+  const settlements = (list, spaces) => balances(list, spaces).filter(x => x.n)
+    .map(x => ({ type: 'remboursement', label: 'Remboursement', amount: Math.abs(x.n), payer: x.n > 0 ? 'b' : 'a', project: x.id }));
 
   // Montant d'une charge fixe pour un mois : le dernier palier commencé.
   function stepAmount(rule, ym) {
@@ -239,13 +250,13 @@
     return Math.min(total, Math.max(0, a + Math.round((total - a - b) * pctA / 100)));
   }
 
-  function toCsv(list, names) {
+  function toCsv(list, names, space = () => '') {
     const q = v => { let s = String(v ?? ''); if (/^[=+@\-\t]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = "'" + s; return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const eur = c => (c / 100).toFixed(2).replace('.', ',');
-    return '\ufeff' + [['Date', 'Type', 'Libellé', 'Catégorie', 'Montant', 'Payé par', 'Part ' + names.a, 'Part ' + names.b, 'Note'],
-      ...list.map(e => { const s = e.type === 'depense' ? shareA(e) : 0; return [e.date, e.type, e.label, CAT_NAME[e.cat] || '', eur(e.amount), names[e.payer], e.type === 'depense' ? eur(s) : '', e.type === 'depense' ? eur(e.amount - s) : '', e.note]; })]
+    return '\ufeff' + [['Date', 'Type', 'Libellé', 'Catégorie', 'Montant', 'Payé par', 'Part ' + names.a, 'Part ' + names.b, 'Note', 'Espace'],
+      ...list.map(e => { const s = e.type === 'depense' ? shareA(e) : 0; return [e.date, e.type, e.label, CAT_NAME[e.cat] || '', eur(e.amount), names[e.payer], e.type === 'depense' ? eur(s) : '', e.type === 'depense' ? eur(e.amount - s) : '', e.note, space(e)]; })]
       .map(r => r.map(q).join(';')).join('\r\n');
   }
 
-  return { CATS, CAT_NAME, SHARED, other, iso, ymOf, toDate, addDays, addMonths, lastDay, validDate, guessCat, toCents, shareA, effectA, balance, stepAmount, occurrences, ledger, monthStats, parseQuick, readPocketSmith, cleanLabel, ruleKey, mapCategory, fromPocketSmith, suggest, twin, ticketShareA, toCsv };
+  return { CATS, CAT_NAME, SHARED, other, iso, ymOf, toDate, addDays, addMonths, lastDay, validDate, guessCat, toCents, shareA, effectA, balance, spaceOf, balances, spaceFor, settlements, stepAmount, occurrences, ledger, monthStats, parseQuick, readPocketSmith, cleanLabel, ruleKey, mapCategory, fromPocketSmith, suggest, twin, ticketShareA, toCsv };
 });

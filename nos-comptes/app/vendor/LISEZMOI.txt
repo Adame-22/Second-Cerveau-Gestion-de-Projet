@@ -1,2 +1,2 @@
 supabase.js : @supabase/supabase-js 2.121.0, dist/umd (licence MIT, https://github.com/supabase/supabase-js)
-figtree.woff2, gabarito.woff2 : polices Figtree et Gabarito, sous-ensemble latin (licence SIL OFL 1.1, https://fontsource.org)
+snpro.woff2 : police SN Pro, sous-ensemble latin (licence SIL OFL 1.1, https://github.com/supernotes/sn-pro)

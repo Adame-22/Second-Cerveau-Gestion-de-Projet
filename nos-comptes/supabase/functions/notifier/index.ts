@@ -45,7 +45,8 @@ Deno.serve(async req => {
     if (!vues.length || !tels.data?.length) return dire({ envoyes: 0 });
 
     const nom = couple.data?.data?.[cote]?.name ?? 'Ton binôme', l = vues[0], total = vues.reduce((n, d) => n + d.amount, 0);
-    const msg = vues.length > 1 ? { title: `${nom} a ajouté ${vues.length} lignes`, body: eur(total) + ' en tout' }
+    const msg = vues.length > 1 && vues.every(d => d.type === 'remboursement') ? { title: `${nom} a noté ${vues.length} remboursements`, body: 'Un par espace' }
+      : vues.length > 1 ? { title: `${nom} a ajouté ${vues.length} lignes`, body: eur(total) + ' en tout' }
       : l.type === 'depense' ? { title: `${nom} a ajouté ${eur(l.amount)}`, body: String(l.label ?? 'Dépense').slice(0, 80) }
       : { title: l.type === 'solde' ? `${nom} a noté le solde de départ` : `${nom} a noté un remboursement`, body: eur(l.amount) };
 
