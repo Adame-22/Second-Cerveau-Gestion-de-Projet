@@ -13,6 +13,7 @@ alter default privileges in schema public grant all on tables to anon, authentic
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 create publication supabase_realtime;
 \i supabase/migrations/0001_base.sql
+\i supabase/migrations/0002_espaces.sql
 
 create schema t; grant usage on schema t to public;
 create table t.vu (n int generated always as identity, ok boolean, quoi text); grant all on t.vu to public;
@@ -66,6 +67,15 @@ begin
   insert into public.commun (col, id, data) values ('config', 'couple', '{"a":{"name":"A"},"b":{"name":"B"},"pctA":60}');
   perform set_config('request.jwt.claim.sub', '', true); perform interne.ajouter('Courses', 54.30, 'b');
   perform t.dit((select data ->> 'amount' = '5430' and data ->> 'pctA' = '60' and par = 'claude' from public.commun where data ->> 'src' = 'claude'), 'ajout par Claude');
+  insert into public.commun (col, id, data) values ('projects', 'p1', '{"name":"Appart","cats":["logement","factures"]}'), ('projects', 'p2', '{"name":"Ancien","cats":["voyage"],"closed":true}');
+  perform interne.ajouter('Électricité', 60, 'a', categorie => 'factures'); perform interne.ajouter('Train', 40, 'a', categorie => 'voyage');
+  perform t.dit((select data ->> 'project' = 'p1' from public.commun where data ->> 'label' = 'Électricité'), 'rangée dans son espace');
+  perform t.dit((select data ->> 'project' = '' from public.commun where data ->> 'label' = 'Train'), 'espace fermé ignoré');
+  perform interne.espace((select id from public.commun where data ->> 'label' = 'Train'), 'APPART');
+  perform t.dit((select data ->> 'project' = 'p1' and data ->> 'amount' = '4000' from public.commun where data ->> 'label' = 'Train'), 'déplacée par nom');
+  begin perform interne.espace('x', 'Inconnu'); perform t.dit(false, 'espace inconnu refusé'); exception when others then perform t.dit(true, 'espace inconnu refusé'); end;
+  perform t.dit(not has_function_privilege('authenticated', 'interne.espace(text, text)', 'execute') and not has_function_privilege('anon', 'interne.espace(text, text)', 'execute')
+    and not has_function_privilege('authenticated', 'interne.ajouter(text, numeric, text, date, text, text, text)', 'execute'), 'fonctions de Claude fermées à l''appli');
 end $$;
 \pset tuples_only on
 select 'ÉCHEC : ' || quoi from t.vu where not ok;

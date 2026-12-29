@@ -2,8 +2,9 @@
 
 Partage de dépenses à deux, dans l'esprit de Tricount. Appli web installable (Vercel) avec sa base partagée (Supabase) :
 
-- saisie en une phrase (`resto 38 hier payé par Léa`) ou détaillée ;
-- solde en temps réel sur les deux téléphones, remboursements, charges fixes, projets avec budget, bilan du mois ;
+- saisie en deux gestes (le montant au pavé, puis une catégorie), en une phrase (`resto 38 hier payé par Léa`) ou détaillée ;
+- plusieurs espaces (appart, voyage…), chacun avec son solde et ses remboursements ;
+- solde en temps réel sur les deux téléphones, remboursements, charges fixes, budgets, bilan du mois ;
 - marche hors ligne : ce qui est saisi part au retour du réseau ;
 - notification quand l'autre ajoute une ligne ;
 - tri des lignes de banque (visible d'une seule personne), avec règles apprises et détection des doublons ;
@@ -27,6 +28,7 @@ Ce dépôt est public : il ne contient ni prénom réel, ni montant, ni donnée 
 
 ```
 node --test tests/*.test.js                                   # calculs et synchronisation
+node build.js && node tests/ecrans.js                         # tous les écrans, avec Playwright et une fausse base
 createdb essai && psql -v ON_ERROR_STOP=1 -d essai -f tests/droits.sql   # droits d'accès, sur un Postgres vide
 ```
 
@@ -44,16 +46,17 @@ Montants en centimes entiers. Table `commun` (`col`, `id`, `data`) pour ce qui e
 
 | `col` | `data` |
 |---|---|
-| `config` (`id` = `couple`) | `{a:{name}, b:{name}, pctA}` : `pctA` est la part habituelle de `a`, en % |
+| `config` (`id` = `couple`) | `{a:{name}, b:{name}, pctA, main}` : `pctA` est la part habituelle de `a`, en % ; `main` est le nom de l'espace de base |
 | `expenses` | `{type, label, amount, date, payer, split, pctA, shareA, cat, project, note, src, ps, by, at, deleted}` |
 | `recurring` | `{label, cat, payer, split, pctA, day, from, to, every, project, steps:[{from, amount}]}` |
-| `projects` | `{name, budget, closed}` |
+| `projects` | Les espaces : `{name, budget, closed, cats}`. `cats` : catégories qui y sont rangées d'office |
 
 `perso` contient `prefs`, `rules` (règles apprises), `seen` (lignes déjà triées) et `inbox` (`{at, items}`, lignes de banque à trier).
 
 - `type` : `depense`, `remboursement` (`payer` a rendu l'argent) ou `solde` (`payer` est la personne à qui l'on doit).
 - `split` : `pct` (selon `pctA`), `a` ou `b` (tout pour une personne), `amt` (`shareA` centimes pour `a`).
+- `project` : l'espace de la ligne ; vide ou inconnu = espace de base. Un remboursement ou un solde ne compte que dans le sien.
 - `ps` : identifiant de la transaction bancaire, pour ne jamais compter une ligne deux fois.
 - Supprimer, c'est `deleted: true` : l'autre personne garde la trace.
 - Les échéances des charges fixes sont calculées, jamais enregistrées. Pour en modifier une seule, on écrit `expenses` / `r_<charge>_<AAAA-MM>`.
-- Ajouter une dépense en SQL : `select interne.ajouter('Courses', 54.30, 'a');`
+- Ajouter une dépense en SQL : `select interne.ajouter('Courses', 54.30, 'a', categorie => 'courses');`. La changer d'espace : `select interne.espace('<id>', 'Voyage');`
