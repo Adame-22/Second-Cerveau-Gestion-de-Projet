@@ -171,3 +171,20 @@ test('un magasin, un seul geste', () => {
   const g = L.groupes([{ id: '1', label: 'Carrefour Bourg' }, { id: '2', label: 'Jow' }, { id: '3', label: 'Carrefour Bourg 12' }, { id: '4', label: 'Virement', partner: true }, { id: '5', label: 'Virement', partner: true }]);
   assert.deepEqual(g.map(x => x.l.map(i => i.id)), [['1', '3'], ['2'], ['4'], ['5']]);
 });
+test('charge payée la veille du 1er : comptée sur le bon mois', () => {
+  const o = (id, date, amount = 60000, x) => exp({ id, date, amount, cat: 'logement', label: 'Loyer', ...x }), f = (l, fini = '2026-05') => [...L.payeesEnAvance(l, fini)];
+  const avril = [o('a', '2026-04-01'), o('b', '2026-04-30')];
+  assert.deepEqual(f(avril), ['b']); assert.deepEqual(f([avril[0], o('b', '2026-04-30', 72000)]), ['b']); // un montant qui augmente un peu
+  assert.deepEqual(f([...avril, o('c', '2026-05-02')]), []); assert.deepEqual(f(avril, '2026-04'), []); // mai payé aussi, ou pas encore fini
+  assert.deepEqual(f([avril[0], o('b', '2026-04-30', 5000)]), []); assert.deepEqual(f([avril[0], o('b', '2026-04-15')]), []); assert.deepEqual(f(avril.map(e => ({ ...e, cat: 'courses' }))), []);
+});
+test('dernier mois complet : celui où les deux ont noté leurs achats', () => {
+  const a = (payer, date, x) => exp({ payer, date, ...x });
+  assert.equal(L.complet([a('a', '2026-06-10'), a('b', '2026-06-08')], '2026-06-12'), '2026-05'); assert.equal(L.complet([a('a', '2026-06-10'), a('b', '2026-04-26')], '2026-06-12'), '2026-04'); assert.equal(L.complet([a('a', '2026-06-10'), a('b', '2026-04-12')], '2026-06-12'), '2026-03');
+  assert.equal(L.complet([a('a', '2026-06-10')], '2026-06-12'), '2026-05'); // l'autre ne note rien du tout : on ne l'attend pas
+  assert.equal(L.dernier([a('b', '2026-04-12'), a('b', '2026-06-01', { cat: 'logement' }), a('b', '2026-06-01', { rule: 'c1' })], 'b'), '2026-04-12'); // une charge fixe ne dit pas que les achats sont à jour
+});
+test('chez qui : une enseigne, une ligne', () => {
+  const l = [exp({ label: 'Carrefour City', amount: 1000 }), exp({ label: 'Carrefour Bourg', amount: 2000 }), exp({ label: 'Mac Do', cat: 'resto', amount: 900 }), exp({ label: "McDonald's Bourg", cat: 'resto', amount: 1100 }), exp({ label: 'Carrefour', cat: 'transport', amount: 7000 }), exp({ label: 'Essence', cat: 'transport', amount: 6000 }), exp({ label: 'Loyer', cat: 'logement', amount: 90000 })];
+  assert.deepEqual(L.chezQui(l).map(x => [x.nom, x.total, x.n]), [['Carburant', 13000, 2], ['Carrefour', 3000, 2], ["McDonald's", 2000, 2]]);
+});

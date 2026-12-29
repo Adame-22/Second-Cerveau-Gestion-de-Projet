@@ -47,7 +47,7 @@ Object.assign(FICHES, {
     + `<div class="${S.proj.length ? 'grid2' : ''}">${date(d.date)}${espaces(d.project)}</div>${texte('f-note', 'Note', d.note, 'placeholder="Facultatif"')}`
     + (d.id || S.tx ? '' : `<label class="tick"><input type="checkbox" id="f-monthly"${d.mensuel ? ' checked' : ''}>Revient chaque mois</label>`) + pied(d.id ? 'Enregistrer' : S.tx ? 'Mettre en commun' : 'Ajouter', d.id ? ['del', 'Supprimer'] : S.tx && ['tx-perso', 'Perso']),
   // Venue de la banque, on sait déjà qui a payé
-  pay: d => titre(S.tx ? S.tx.show || S.tx.label : 'Remboursement') + (S.tx ? `<p class="sub">${esc(d.payer === S.me ? `Tu rends de l'argent à ${prenom(you())}.` : `${prenom(you())} te rend de l'argent.`)}</p>` : '') + montant(d.amount) + (S.tx ? '' : quiPaie(d.payer, 'Qui a rendu l\'argent ?')) + espaces(d.project) + '<p class="part" id="f-part" role="status"></p>' + date(d.date)
+  pay: d => titre(S.tx ? S.tx.show || S.tx.label : 'Remboursement') + (S.tx ? `<p class="sub">${esc(d.payer === S.me ? `Tu rends de l'argent à ${prenom(you())}.` : `${prenom(you())} te rend de l'argent.`)}</p>` : '') + montant(d.amount) + (S.tx ? '' : quiPaie(d.payer, 'Qui a rendu l\'argent ?')) + espaces(d.project) + '<p class="part" id="f-part" role="status"></p>' + (S.tx || d.id ? '' : prudence()) + date(d.date)
     + pied(d.id ? 'Enregistrer' : S.tx ? 'Noter ce remboursement' : 'C\'est réglé', d.id ? ['del', 'Supprimer'] : S.tx && ['tx-perso', 'Perso']) + (d.id ? '' : !S.tx ? pointer() : S.tx.out ? '<button type="button" class="ghost large" data-do="tx-achat">C\'est un achat, pas un remboursement</button>' : ''),
   start: d => titre('Solde de départ') + '<p class="sub">Recopie ce qu\'affiche votre Tricount aujourd\'hui. Les anciennes dépenses restent là-bas, seul le solde est repris.</p>' + espaces(d.project) + montant(d.amount) + `<fieldset><legend>Qui doit cette somme ?</legend>${segs('debtor', L.other(d.payer), deux())}</fieldset>${date(d.date, 'Au')}` + pied('Enregistrer', d.id && ['del', 'Supprimer']),
   rec: d => titre(d.id ? 'Charge fixe' : 'Nouvelle charge fixe') + montant(d.amount) + texte('f-label', 'Quoi ?', d.label, 'required placeholder="Loyer, internet"') + grille(d.cat || 'logement', false) + quiPaie(d.payer, 'Qui paie ?') + partage(d)
@@ -64,16 +64,16 @@ Object.assign(FICHES, {
     + `<fieldset><legend>Y ranger d'office, si tu veux</legend><div class="tags">${categories().filter(c => c.id !== 'autre' && (!c.off || d.cats?.includes(c.id))).map(c => `<label><input type="checkbox" name="cats" value="${esc(c.id)}"${d.cats?.includes(c.id) ? ' checked' : ''}><span>${esc(c.emoji)} ${esc(c.court)}</span></label>`).join('')}</div></fieldset>`
     + champ('f-amount', 'Budget en euros, facultatif', `<input id="f-amount" inputmode="decimal" value="${inp(d.budget)}">`) + (d.id ? `<label class="tick"><input type="checkbox" id="f-closed"${d.closed ? ' checked' : ''}>Espace terminé</label>` : '') + pied('Enregistrer', d.id && ['proj-del', 'Supprimer'])),
   regler: d => { const n = mine(d.due.reduce((t, r) => t + L.effectA(r), 0)); return titre('Tout régler') + `<div>${d.due.map(r => `<div class="setrow"><b>${espEmo(r.project)} ${esc(espName(r.project))}</b><span>${says(-mine(L.effectA(r)))}</span></div>`).join('')}</div>`
-    + `<p>${n === 0 ? 'Les espaces se compensent : personne ne verse rien.' : n > 0 ? `En tout, tu verses <b>${eur(n)}</b> à ${esc(prenom(you()))}.` : `En tout, ${esc(prenom(you()))} te verse <b>${eur(-n)}</b>.`} Chaque espace repart à zéro.</p>` + pied('C\'est réglé') + pointer(); },
+    + `<p>${n === 0 ? 'Les espaces se compensent : personne ne verse rien.' : n > 0 ? `En tout, tu verses <b>${eur(n)}</b> à ${esc(prenom(you()))}.` : `En tout, ${esc(prenom(you()))} te verse <b>${eur(-n)}</b>.`} Un seul virement suffit.</p>${prudence()}` + pied('C\'est réglé') + pointer(); },
   // Plusieurs achats d'un même magasin, à trier ensemble
   lot: d => titre(d.nom) + `<fieldset><legend>Quels achats ?</legend><div class="coches">${d.l.map(i => `<label class="tick"><input type="checkbox" name="lot" value="${esc(i.id)}"${!d.coches || d.coches.includes(i.id) ? ' checked' : ''}><span>${esc(dayName(i.date))}</span><b>${eur(i.amount)}</b></label>`).join('')}</div></fieldset>`
     + texte('f-label', 'Nom dans vos comptes', d.label, 'required') + grille(d.cat, d.cat === 'autre') + partage(d, true) + espaces(d.project) + pied('Mettre en commun', ['lot-perso', 'Perso']),
   ranger: d => titre(`Ranger ${d.l.length} dépenses`) + '<p class="sub">Choisis ce qui change. Le reste ne bouge pas.</p>' + grille(d.cat, !d.cat) + espaces(d.project ?? '*', true) + pied('Ranger'),
   toujours: d => titre('Toujours en commun') + '<p class="sub">Les achats dans ces magasins entrent dans vos comptes sans rien te demander, avec votre partage habituel. Tu peux les corriger ou les supprimer après.</p>'
     + (d.l.length ? `<div class="coches">${d.l.map(m => `<label class="tick"><input type="checkbox" name="mag" value="${esc(m.k)}"${m.auto ? ' checked' : ''}><span>${esc(m.nom)}${m.note ? `<small>${esc(m.note)}</small>` : ''}</span></label>`).join('')}</div>` : '') + texte('f-mag', 'Ajouter un magasin', '', 'placeholder="Lidl"') + pied('Enregistrer'),
+  mot: d => titre(`Un mot pour ${prenom(you())}`) + `<textarea id="f-text" rows="5" aria-label="Message">${esc(d.text)}</textarea><div class="foot">${navigator.share ? '<button type="button" class="ghost" data-do="mot-copie">Copier</button><button type="button" class="go" data-do="mot-envoi">Envoyer</button>' : '<button type="button" class="go" data-do="mot-copie">Copier</button>'}</div>`,
   text: d => titre('Copie ce message') + champ('f-text', 'Message', `<textarea id="f-text" rows="5" readonly>${esc(d.text)}</textarea>`),
   lien: d => titre(Base.moi.binome ? 'Nouveau lien' : `Inviter ${prenom('b')}`) + `<p class="sub">Envoie ce lien à ${esc(prenom('b'))}, à personne d'autre. Il marche une fois, pendant 7 jours. En créer un autre annule celui-ci.</p>${champ('f-text', 'Lien personnel', `<input id="f-text" readonly value="${esc(d.lien)}">`)}<div class="foot">${navigator.share ? '<button type="button" class="ghost" data-do="lien-copie">Copier</button><button type="button" class="go" data-do="lien-envoi">Envoyer</button>' : '<button type="button" class="go" data-do="lien-copie">Copier</button>'}</div>`,
-  all: d => titre('Mettre en commun ?') + `<p>${d.text}</p>` + pied('Mettre en commun', ['close', 'Pas encore']),
   oui: d => titre(d.titre) + `<p>${esc(d.text)}</p>` + pied(d.ok, ['close', d.non]),
 });
 
@@ -178,7 +178,6 @@ async function submit() {
     if (nom && !k) return fail('Écris le nom du magasin, par exemple Lidl.', $('f-mag'));
     if (k) choix[k] = true; closeSheet(); return Object.keys(choix).length && toujours(choix, k);
   }
-  if (kind === 'all') { closeSheet(); return trier(d.pairs, d.msg, { apprendre: false }); }
   if (kind === 'oui') { closeSheet(); return d.f(); }
 }
 function trierLot(quoi) {
@@ -236,6 +235,8 @@ Object.assign(ACT, {
   'proj-del': async () => { const p = S.proj.find(x => x.id === S.draft.d.id); closeSheet(); if (await write('delete', 'projects/' + p.id)) toast(`Espace supprimé, ses lignes passent dans ${espName('')}`, () => write('set', 'projects/' + p.id, body(p))); },
   invite: async () => { if (!S.lien || Base.moi.binome) try { S.lien = location.origin + '/#invite=' + await Base.inviter(); } catch { return toast('Il faut du réseau pour créer le lien.'); } sheet('lien', { lien: S.lien }); },
   'lien-copie': () => navigator.clipboard.writeText(S.lien).then(() => toast('Lien copié'), () => { $('f-text').focus(); $('f-text').select(); }),
+  'mot-copie': () => navigator.clipboard.writeText($('f-text').value).then(() => { closeSheet(); toast('Message copié'); }, () => { $('f-text').focus(); $('f-text').select(); }),
+  'mot-envoi': () => navigator.share({ text: $('f-text').value }).then(closeSheet, () => {}),
   'lien-envoi': () => navigator.share({ text: `Rejoins-moi sur nos comptes à deux : ${S.lien}` }).catch(() => {}),
 });
 

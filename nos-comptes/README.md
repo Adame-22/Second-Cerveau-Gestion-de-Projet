@@ -5,7 +5,9 @@ Partage de dépenses à deux, dans l'esprit de Tricount. Appli web installable (
 - saisie en deux gestes (le montant au pavé, puis une catégorie), en une phrase (`resto 38 hier payé par Léa`) ou détaillée ;
 - catégories à créer, renommer, colorer ou masquer, avec un budget par mois et des mots reconnus tout seuls ;
 - plusieurs espaces (appart, voyage…), chacun avec son solde et ses remboursements ;
-- solde en temps réel sur les deux téléphones, remboursements, charges fixes, bilan du mois ou de l'année comparé à d'habitude ;
+- solde en temps réel sur les deux téléphones, remboursements, charges fixes ;
+- tri carte par carte : à droite à deux, à gauche perso ; les magasins déjà connus se valident d'un bouton ;
+- stats du mois ou de douze mois, à deux ou « ma part », comparées à d'habitude ; un mois où l'un des deux n'a pas noté ses achats est marqué incomplet et n'est comparé à rien ;
 - marche hors ligne : ce qui est saisi part au retour du réseau ;
 - notification quand l'autre ajoute une ligne ;
 - chacun trie ses achats dans son onglet privé, avec règles apprises, magasins « toujours en commun » et détection des doublons : `a` les reçoit chaque matin de sa banque, `b` choisit le relevé PDF de la sienne, lu sur son téléphone ;
@@ -21,7 +23,7 @@ Ce dépôt est public : il ne contient ni prénom réel, ni montant, ni donnée 
 | `app/releve.js` | Lecture d'un relevé PDF : colonnes, dates, montants, et contrôle du total avec les soldes imprimés. |
 | `app/base.js` | Synchronisation avec Supabase, file d'attente hors ligne, connexion, notifications. |
 | `app/outils.js` | Ce que tous les écrans partagent : état, écritures, messages, une ligne de dépense, les douze colonnes. |
-| `app/saisie.js`, `liste.js`, `tri.js`, `bilan.js`, `reglages.js` | Un fichier par écran : ajouter, dépenses, à trier, bilan, réglages et leurs pages. |
+| `app/accueil.js`, `saisie.js`, `liste.js`, `tri.js`, `bilan.js`, `reglages.js` | Un fichier par écran : accueil, ajouter, lignes, trier, stats, réglages et leurs pages. |
 | `app/fiches.js` | Les fenêtres : dépense, catégorie, charge fixe, espace, remboursement. |
 | `app/app.js`, `app/entree.js` | Assemblage et démarrage ; connexion, invitation, installation, mises à jour. |
 | `app/vendor/` | Bibliothèques copiées telles quelles, avec leur origine (`LISEZMOI.txt`). `pdf*.js` n'est chargé que pour lire un relevé. |
@@ -78,5 +80,6 @@ Une tâche planifiée de Claude lit la banque de `a` en lecture seule, puis pass
 - `lot` : remboursements notés ensemble par « Tout régler », un par espace. La banque n'en montre qu'un virement, du montant de leur somme.
 - `auto` : rangée sans rien demander, parce que le magasin est « toujours en commun ». Toujours avec le partage habituel et l'espace de la catégorie, même si un achat précédent a été partagé autrement.
 - Supprimer, c'est `deleted: true` : l'autre personne garde la trace.
+- Une charge payée deux fois dans un mois, la deuxième à la fin, et absente du mois suivant est comptée sur ce mois suivant, dans les stats seulement (`payeesEnAvance`).
 - Les échéances des charges fixes sont calculées, jamais enregistrées. Pour en modifier une seule, on écrit `expenses` / `r_<charge>_<AAAA-MM>`.
 - Ajouter une dépense en SQL : `select interne.ajouter('Courses', 54.30, 'a', categorie => 'courses');`. La changer d'espace : `select interne.espace('<id>', 'Voyage');`

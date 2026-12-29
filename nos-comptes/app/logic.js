@@ -155,6 +155,30 @@
     return { total: avant.reduce((n, x) => n + x.total, 0) / avant.length, cats, mois: avant.length, encours: jour < 31 };
   }
 
+  // Une charge fixe : calculée chaque mois, ou d'une catégorie qui revient chaque mois
+  const CHARGES = ['logement', 'factures', 'abos'];
+  const fixe = e => !!e.rule || e.src === 'fixe' || CHARGES.includes(cat(e.cat).id);
+  // Dernier achat noté par quelqu'un. Les charges fixes n'en disent rien : elles tombent même quand personne ne note ses achats.
+  const dernier = (list, p) => list.reduce((m, e) => (e.type === 'depense' && e.payer === p && !fixe(e) && e.date > m ? e.date : m), '');
+  // Dernier mois où les deux ont noté leurs achats. Après lui, un total trop bas ne veut rien dire.
+  function complet(list, today) {
+    let fin = addMonths(ymOf(today), -1);
+    for (const p of ['a', 'b']) { const d = dernier(list, p); if (!d) continue; const x = +d.slice(8) >= 25 ? ymOf(d) : addMonths(ymOf(d), -1); if (x < fin) fin = x; }
+    return fin;
+  }
+  // Une charge payée deux fois dans le mois, la deuxième à la fin, et pas du tout le mois suivant : c'est celle du mois suivant, payée la veille.
+  // Elle n'est déplacée que pour les statistiques, une fois ce mois suivant terminé.
+  function payeesEnAvance(list, fini) {
+    const g = new Map(), cle = (e, ym = ymOf(e.date)) => ym + '|' + cat(e.cat).id + '|' + plain(e.label).toLowerCase().replace(/[^a-z]/g, '').slice(0, 4), out = new Set();
+    for (const e of list) if (e.type === 'depense' && !e.rule && CHARGES.includes(cat(e.cat).id)) g.set(cle(e), [...(g.get(cle(e)) || []), e]);
+    for (const l of g.values()) {
+      if (l.length !== 2) continue;
+      const [x, y] = l[0].date <= l[1].date ? l : [l[1], l[0]], suite = addMonths(ymOf(y.date), 1);
+      if (+y.date.slice(8) >= 25 && +x.date.slice(8) <= 10 && suite <= fini && !g.has(cle(y, suite)) && Math.abs(x.amount - y.amount) <= .35 * Math.max(x.amount, y.amount)) out.add(y.id);
+    }
+    return out;
+  }
+
   const rx = s => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   // Saisie libre : "38 resto hier payé par Léa", "courses 54,30", "remboursé 40 à Léa", "loyer 900 le 5 chaque mois"
@@ -250,7 +274,6 @@
     const solo = c === 'resto' && item.amount < 2000;
     return { do: commune(c) && !solo ? 'share' : 'perso', cat: c, why: 'habitude' };
   }
-  const CHARGES = ['logement', 'factures', 'abos'];
   const payees = (rec, moi, today) => new Set(rec.filter(r => r.payer === moi && CHARGES.includes(r.cat) && !(r.to && r.to < ymOf(today))).map(r => r.cat));
   const FADES = new Set('les des une pour avec charge appart sepa facture paris france client particulier'.split(' '));
   const parlants = s => mots(s).split(' ').map(m => m.replace(/s$/, '')).filter(m => m.length > 2 && !/^\d/.test(m) && !FADES.has(m));
@@ -275,6 +298,20 @@
     // Une échéance du 1er est souvent prélevée quelques jours avant ou après : on prend la plus ressemblante, puis la plus proche
     return proche(l.filter(e => e.src !== 'fixe' && juste(e) && loin(e) <= 4)) || proche(l.filter(e => e.src === 'fixe' && (ymOf(e.date) === ymOf(item.date) || loin(e) <= 6) && (juste(e) || nomme(e))), e => 2 * nomme(e) + juste(e));
   }
+  // Le nom sous lequel un achat compte dans « Chez qui » : toute l'enseigne, et le carburant à part, où qu'il soit pris
+  const JOLI = { mcdonald: "McDonald's", mcdonalds: "McDonald's", intermarche: 'Intermarché', bricomarche: 'Bricomarché', totalenergies: 'TotalEnergies', kfc: 'KFC', ikea: 'IKEA' };
+  function enseigne(e) {
+    const m = marque(e.label), t = mots(e.label);
+    if (cat(e.cat).id === 'transport' && (/\b(essence|carburant|gasoil|diesel|station)\b/.test(t) || m)) return 'Carburant';
+    if (/^(mac ?do|mc ?do)\b/.test(t)) return JOLI.mcdonald;
+    if (/^uber ?eats?\b/.test(t)) return 'Uber Eats';
+    return m ? JOLI[m] || m[0].toUpperCase() + m.slice(1) : String(e.label || cat(e.cat).name).trim();
+  }
+  function chezQui(list) {
+    const g = new Map();
+    for (const e of list) { if (e.type !== 'depense' || fixe(e) || !e.amount) continue; const nom = enseigne(e), k = mots(nom), x = g.get(k) || { nom, cat: e.cat, total: 0, n: 0 }; x.total += e.amount; x.n++; g.set(k, x); }
+    return [...g.values()].sort((x, y) => y.total - x.total);
+  }
   // Les achats d'un même magasin se trient d'un seul geste
   function groupes(items) {
     const g = new Map();
@@ -290,5 +327,5 @@
       .map(r => r.map(q).join(';')).join('\r\n');
   }
 
-  return { categories, cat, motCat, guessCat, commune, plain, other, iso, ymOf, toDate, addDays, addMonths, lastDay, validDate, toCents, shareA, effectA, balance, spaceOf, balances, spaceFor, settlements, stepAmount, occurrences, ledger, stats, debut, usual, parseQuick, cleanLabel, ruleKey, marque, ruleFor, auto, suggest, payees, memeNom, chargeFixe, twin, groupes, toCsv };
+  return { categories, cat, motCat, guessCat, commune, plain, other, iso, ymOf, toDate, addDays, addMonths, lastDay, validDate, toCents, shareA, effectA, balance, spaceOf, balances, spaceFor, settlements, stepAmount, occurrences, ledger, stats, debut, usual, fixe, dernier, complet, payeesEnAvance, enseigne, chezQui, parseQuick, cleanLabel, ruleKey, marque, ruleFor, auto, suggest, payees, memeNom, chargeFixe, twin, groupes, toCsv };
 });

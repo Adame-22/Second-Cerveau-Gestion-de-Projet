@@ -5,7 +5,7 @@ const filtre = () => !!(S.fs.trim() || S.fm || S.fc || S.fp);
 function trouvees(tout) {
   const f = L.plain(S.fs.trim()).toLowerCase(), num = f.replace(',', '.').replace(/[€\s]/g, '');
   return tout.filter(e => (!S.fm || e.date.startsWith(S.fm)) && (!S.fc || e.type === 'depense' && L.cat(e.cat).id === S.fc) && (!S.fp || e.payer === S.fp)
-    && (!f || L.plain([e.label, e.note, e.type === 'depense' ? L.cat(e.cat).name : e.type, S.proj.length ? espName(espOf(e)) : ''].join(' ')).toLowerCase().includes(f) || (/\d/.test(num) && (e.amount / 100).toFixed(2).includes(num))));
+    && (!f || L.plain([e.label, e.type === 'depense' ? L.enseigne(e) : '', e.note, e.type === 'depense' ? L.cat(e.cat).name : e.type, S.proj.length ? espName(espOf(e)) : ''].join(' ')).toLowerCase().includes(f) || (/\d/.test(num) && (e.amount / 100).toFixed(2).includes(num))));
 }
 
 function vDepenses() {
@@ -17,10 +17,13 @@ function vDepenses() {
   for (const k of ['fm', 'fc', 'fp']) { $(k).value = S[k]; $(k).classList.toggle('on', !!S[k]); }
 
   const rows = trouvees(tout), dep = rows.filter(e => e.type === 'depense'), actif = filtre();
+  // Un seul espace ouvert : son solde, et de quoi le régler
+  const ici = espNow(), du = ici === null ? 0 : mine(L.balance(tout));
+  paint($('fesp'), ici === null ? '' : `<p>${esc(doit(du))}${du ? ` <b>${eur(Math.abs(du))}</b>` : ''}</p>${du ? '<button type="button" class="ghost" data-do="settle">Régler</button>' : ''}`); $('fesp').hidden = ici === null;
   let haut = '';
   if (S.fc && !S.fs) haut += frise(tout.filter(e => e.type === 'depense' && L.cat(e.cat).id === S.fc), S.fm.length === 7 ? S.fm : '', { teint: teinte(S.fc) });
   if (actif) haut += `<div class="hrow"><p><b class="tot">${eur(dep.reduce((n, e) => n + e.amount, 0))}</b><br>${pl(dep.length, 'dépense')}</p><div class="g">${rangeables(rows).length > 1 ? '<button type="button" class="ghost" data-do="ranger">Ranger</button>' : ''}<button type="button" class="ghost" data-do="effacer">Effacer</button></div></div>`;
-  paint($('fres'), haut); $('fres').hidden = !haut; $('flegende').hidden = actif || !rows.length;
+  paint($('fres'), haut); $('fres').hidden = !haut;
 
   const vus = rows.slice(0, S.max), par = new Map();
   for (const e of vus) { const m = L.ymOf(e.date); if (!par.has(m)) par.set(m, []); par.get(m).push(e); }

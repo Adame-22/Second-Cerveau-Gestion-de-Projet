@@ -12,7 +12,7 @@
   const erreur = (id, m) => { $(id).textContent = m || ''; $(id).hidden = !m; };
 
   let lance = false;
-  function dedans() { ecran(null); if (!lance) { lance = true; App.start(); reglages(); } if (location.hash === '#ajouter') App.saisir(); }
+  function dedans() { ecran(null); if (!lance) { lance = true; App.start(); reglages(); } }
   const suite = r => {
     if (r === 'ok') return dedans();
     if (r === 'entree') return ecran('login');

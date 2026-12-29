@@ -1,25 +1,7 @@
-// Accueil : le solde, puis le montant et une catégorie. C'est l'écran le plus utilisé : tout tient sans défiler.
+// Ajouter : le montant et une catégorie, ou une phrase. Tout tient sans défiler.
 'use strict';
 
-function vAccueil() {
-  const el = $('hero'), all = scoped(list()), now = espNow();
-  saisie();
-  if (!ready() || !S.cfg) return paint(el, '<div><div class="who">Vos comptes</div><div class="sum">…</div></div>');
-  const n = mine(L.balance(all)), due = L.settlements(all, S.proj).length, elle = esc(prenom(you()));
-  paint(el, `<div><div class="who">${n === 0 ? 'Entre vous' : n > 0 ? elle + ' te doit' : 'Tu dois à ' + elle}</div><div class="sum${n > 0 ? ' plus' : ''}">${n === 0 ? 'Quittes' : eur(Math.abs(n))}</div></div>
-    <button type="button" data-do="${due ? 'settle' : 'new-pay'}">${due ? 'Régler' : 'Rembourser'}</button>`);
-  // Une seule suggestion à la fois, sur une ligne : l'écran reste à la saisie
-  const pill = (t, act, skip) => `<button type="button" data-do="${act}">${t}</button>` + (skip ? `<button type="button" class="sq" data-do="skip" data-k="${skip}" aria-label="Ne plus proposer">×</button>` : '');
-  const proj = S.proj.find(p => p.id === now), spent = all.reduce((t, e) => t + (e.type === 'depense' ? e.amount : 0), 0), trier = bankItems().length;
-  paint($('nudges'), now !== null ? (all.length ? pill(`<span>${eur0(spent)} dépensés${proj?.budget ? ' sur ' + eur0(proj.budget) : ''}</span>${proj?.budget ? `<span class="prog"><i style="width:${Math.min(100, spent / proj.budget * 100).toFixed(1)}%"></i></span>` : ''}`, `proj" data-id="${esc(now)}`) : pill('Reprendre son solde Tricount', `start" data-id="${esc(now)}`))
-    : S.me === 'a' && !Base.moi.binome && !S.cfg.noInv ? pill(`Inviter ${esc(prenom('b'))}`, 'invite', 'noInv')
-    : S.got.proj && !S.proj.length && !S.cfg.noEsp ? pill('Créer des espaces : appart, voyages…', 'proj', 'noEsp')
-    : !S.exp.some(e => (e.type === 'solde' || e.src === 'tricount') && !e.deleted) && !S.cfg.noStart ? pill('Reprendre votre solde Tricount', 'start', 'noStart')
-    : !S.rec.length && !S.cfg.noRec ? pill('Ajouter le loyer et les abonnements', 'new-rec', 'noRec')
-    : trier ? pill(`<span>${pl(trier, 'achat')} à trier depuis ta banque</span>${CHEVRON.d}`, 'go" data-v="banque') : '');
-  const vus = all.filter(e => e.src !== 'fixe').slice(0, 8);
-  paint($('recent'), vus.length ? parJour(vus) + '<div class="acts"><button type="button" class="ghost" data-do="go" data-v="depenses">Tout voir</button></div>' : `<p class="empty">${now !== null ? 'Rien dans cet espace. Ce que tu ajoutes ici y sera rangé.' : 'Rien pour l\'instant. Tape un montant, touche une catégorie, c\'est ajouté.'}</p>`);
-}
+const vAjouter = () => saisie();
 
 // Les sept catégories les plus utiles ici, dont celles que vous venez de créer.
 // L'ordre est figé jusqu'à la prochaine ouverture : une touche ne change jamais de place sous le doigt.
@@ -84,7 +66,6 @@ Object.assign(ACT, {
   payeur: b => { S.pay = b.dataset.p; saisie(); },
   pour: b => { S.pour = S.pour === 'pct' ? L.other(b.dataset.p) : 'pct'; saisie(); },
   new: () => { const o = quickOf(), pay = o.type === 'remboursement'; sheet(pay ? 'pay' : 'exp', { label: o.label, amount: o.amount, date: o.date, payer: o.payer, split: o.split, pctA: o.pctA, cat: o.cat, project: pay ? espNow() ?? payEsp(o.payer, o.amount) : espFor(o.cat) }); },
-  skip: b => write('update', 'config/couple', { [b.dataset.k]: true }),
 });
 
 $('quick').onsubmit = ev => { ev.preventDefault(); quickAdd(); };
@@ -92,4 +73,4 @@ $('q').oninput = preview; $('amt').oninput = () => setAmt($('amt').value);
 $('q').onfocus = () => document.body.classList.add('ecrit'); $('q').onblur = () => document.body.classList.remove('ecrit');
 // Toucher une catégorie ne doit pas fermer le clavier avant d'être pris en compte
 $('saisie').addEventListener('mousedown', ev => { if (ev.target.closest('button')) ev.preventDefault(); });
-document.addEventListener('keydown', ev => { if (S.view === 'accueil' && !$('dlg').open && document.activeElement === document.body && /^[\d.,]$/.test(ev.key) && !ev.ctrlKey && !ev.metaKey) $('amt').focus(); });
+document.addEventListener('keydown', ev => { if (S.view === 'ajouter' && !$('dlg').open && document.activeElement === document.body && /^[\d.,]$/.test(ev.key) && !ev.ctrlKey && !ev.metaKey) $('amt').focus(); });

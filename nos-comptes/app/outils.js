@@ -2,12 +2,12 @@
 // Les fichiers de l'appli se chargent dans l'ordre d'index.html et partagent la même portée : pas d'import, pas d'outil de construction.
 'use strict';
 const L = Logic, $ = id => document.getElementById(id);
-const VUES = ['accueil', 'depenses', 'banque', 'bilan', 'reglages', 'categories', 'charges', 'espaces', 'couple'];
+const VUES = ['accueil', 'ajouter', 'depenses', 'banque', 'bilan', 'reglages', 'categories', 'charges', 'espaces', 'couple'];
 const S = {
   cfg: null, exp: [], rec: [], proj: [], cat: [], got: {}, me: 'a', banque: false, // banque : lignes apportées par Claude (a) ; sinon par relevé PDF (b)
   prefs: {}, rules: {}, seen: {}, inbox: [],
-  view: 'accueil', month: null, an: false, esp: null, fs: '', fm: '', fc: '', fp: '', max: 200,
-  tuiles: {}, pay: null, pour: 'pct', autre: new Set(), ouvert: new Set(), draft: null, tx: null, retour: null, lien: null,
+  view: 'accueil', month: null, fin: null, an: false, part: false, esp: null, fs: '', fm: '', fc: '', fp: '', max: 200,
+  tuiles: {}, pay: null, pour: 'pct', autre: new Set(), revoir: new Set(), catTri: {}, cartes: false, total: 0, tard: [], ouvert: new Set(), draft: null, tx: null, retour: null, lien: null,
 };
 const ACT = {}, FICHES = {}; // actions des boutons (data-do) et fenêtres de saisie, remplies par chaque écran
 let db;
@@ -18,6 +18,9 @@ const today = () => L.iso(new Date());
 const nf = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 const nf0 = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const eur = c => nf.format(c / 100), eur0 = c => nf0.format(Math.round(c / 100));
+const signed0 = c => (c > 0 ? '+' : c < 0 ? '\u2212' : '') + eur0(Math.abs(c));
+// Un grand montant : les centimes en petit
+const grand = c => { const [e, d] = eur(Math.abs(c)).split(','); return `${e}<sup>,${d}</sup>`; };
 const signed = c => (c > 0 ? '+' : c < 0 ? '\u2212' : '') + eur(Math.abs(c));
 const inp = c => (c ? (c / 100).toFixed(2).replace('.', ',') : '');
 const pl = (n, un, des = un + 's') => n + ' ' + (n > 1 ? des : un);
@@ -49,6 +52,8 @@ const espNow = () => (S.esp === null || !S.proj.length || (S.esp && !S.proj.some
 const scoped = all => { const x = espNow(); return x === null ? all : all.filter(e => espOf(e) === x); };
 const espFor = cat => espNow() ?? L.spaceFor(cat, S.proj);
 const dans = id => (S.proj.length ? ', dans ' + espName(id) : '');
+// « Léa te doit », « Tu dois à Léa » : dit partout de la même façon
+const doit = n => (n === 0 ? 'Vous êtes quittes' : n > 0 ? prenom(you()) + ' te doit' : 'Tu dois à ' + prenom(you()));
 const says = n => (n === 0 ? 'quittes' : n > 0 ? 'on te doit ' + eur(n) : 'tu dois ' + eur(-n));
 const list = () => L.ledger(S.exp, S.rec, today());
 const categories = () => L.categories(S.cat);
@@ -84,8 +89,8 @@ function toast(msg, undo, plus) {
   if (undo) $('undo').onclick = () => { t.hidden = true; undo(); };
   clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, undo || plus ? 7000 : 4000);
 }
-// Une fenêtre ouverte passe au-dessus de tout : le message la suit. Sur l'accueil, il s'affiche à la place du nom.
-function poser() { ($('dlg').open ? $('dlg') : S.view === 'accueil' && S.cfg ? document.querySelector('.nom') : document.body).append($('toast')); }
+// Une fenêtre ouverte passe au-dessus de tout : le message la suit. Sur le pavé, il s'affiche à la place du nom.
+function poser() { ($('dlg').open ? $('dlg') : S.view === 'ajouter' && S.cfg ? document.querySelector('.nom') : document.body).append($('toast')); }
 function notice(msg) { const n = $('notice'); n.hidden = !msg; n.textContent = msg || ''; }
 async function copier(text, ok) { try { await navigator.clipboard.writeText(text); toast(ok); } catch { sheet('text', { text }); } }
 
