@@ -218,14 +218,7 @@
     return o;
   }
 
-  // ---- PocketSmith ----
-  // Le connecteur répond "Page 1 of 3 (58 total)" puis un tableau JSON.
-  function readPocketSmith(payload) {
-    if (Array.isArray(payload)) return { rows: payload, pages: 1 };
-    if (payload && typeof payload === 'object') return { rows: payload.transactions || payload.data || (payload.id ? [payload] : []), pages: 1 };
-    const s = String(payload || ''), i = s.indexOf('['), m = s.match(/Page \d+ of (\d+)/);
-    return { rows: i < 0 ? [] : JSON.parse(s.slice(i)), pages: m ? +m[1] : 1 };
-  }
+  // ---- achats venus de la banque ----
   function cleanLabel(raw) {
     let s = String(raw || '')
       .replace(/\bFACT \d{6}.*$/i, '').replace(/\s-\s.*$/, '').replace(/\d{4,}\*+\d*/g, '')
@@ -235,37 +228,12 @@
     return s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (m, p, c) => p + c.toUpperCase()).slice(0, 60);
   }
   const ruleKey = label => plain(label).toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' ');
-  function mapCategory(title, label) {
-    const g = guessCat(label);
-    if (g !== 'autre') return g;
-    const t = String(title || '').toLowerCase();
-    if (/super|grocer|petit commer/.test(t)) return 'courses';
-    if (/restau|cafe|dining|\bbar|alcohol|alimentation/.test(t)) return 'resto';
-    if (/logement|housing|appart/.test(t)) return 'logement';
-    if (/internet|energ|utilit/.test(t)) return 'factures';
-    if (/home improv|maison/.test(t)) return 'maison';
-    if (/carbur|fuel|transport|péage|parking|train|véhicule|service and parts/.test(t)) return 'transport';
-    if (/hôtel|vacance|travel/.test(t)) return 'voyage';
-    if (/loisir|cin|entertain|livre/.test(t)) return 'sorties';
-    if (/abonnement|software/.test(t)) return 'abos';
-    if (/sant|wellness|care|diét/.test(t)) return 'sante';
-    if (/cadeau|gift/.test(t)) return 'cadeaux';
-    return 'autre';
-  }
-  // Ligne de banque -> ligne à trier, ou null si elle ne peut pas concerner le couple
-  function fromPocketSmith(t, partner) {
-    if (!t || t.is_transfer || t.category?.is_transfer || t.status === 'pending') return null;
-    const raw = String(t.original_payee || t.payee || ''), amount = toCents(Number(t.amount));
-    if (!amount || !validDate(t.date)) return null;
-    const toPartner = !!partner && new RegExp('(^|[^\\p{L}])' + rx(plain(partner)) + '(?=[^\\p{L}]|$)', 'iu').test(plain(raw));
-    if (amount > 0 && !toPartner) return null;
-    const label = cleanLabel(raw);
-    return { id: String(t.id), date: t.date, amount: Math.abs(amount), out: amount < 0, partner: toPartner, label, raw: raw.replace(/\d{4,}\*+\d+/g, '').trim().slice(0, 80), cat: mapCategory(t.category?.title, raw), labels: t.labels || [] };
-  }
-  // La marque seule, quand elle suffit à reconnaître le magasin : "carrefour" vaut pour tous les Carrefour. Mêmes mots exclus en SQL (interne.marque).
-  const VAGUE = new Set('achat alimentation assurance auto banque boulangerie boucherie brasserie bureau burger centre chaussures cinema coiffeur electricite epicerie espace fleuriste garage grand hotel institut klarna librairie maison marche mairie paiement parking paypal pharmacie pizza pizzeria place presse prelevement relais restaurant retrait royal saint salon service services societe station stripe sumup super supermarche sushi tabac total virement zettle'.split(' '));
-  const marque = label => { const m = ruleKey(label).split(' ')[0]; return m.length >= 5 && !VAGUE.has(m) ? m : ''; };
-  // Règle d'une marque : "tout" vaut pour un mot court choisi à la main ("Lidl" pour tous les Lidl)
+  // Enseignes dont le nom suffit : "carrefour" vaut pour tous les Carrefour. Pour le reste il faut les deux premiers mots : un docteur n'en vaut pas un autre.
+  // Mêmes listes en SQL (interne.marque), comparées par les tests.
+  const ENSEIGNES = new Set('aldi auchan biocoop bricomarche bricorama carrefour castorama centrakor conforama darty decathlon deliveroo esso franprix gifi ikea intermarche jardiland kfc leclerc lidl mcdonald mcdonalds monop monoprix naturalia netto picard shell spar starbucks stokomani subway thiriet totalenergies truffaut vival'.split(' '));
+  const A_PART = new Set('assurance assurances banque bijoux bijouterie location mobile optique parfumerie pass pharmacie spectacle spectacles telecom voyage voyages'.split(' ')); // leurs autres services
+  const marque = label => { const [m, n] = ruleKey(label).split(' '); return ENSEIGNES.has(m) && !A_PART.has(n) ? m : ''; };
+  // Règle d'une enseigne ; "tout" : un nom tapé à la main, qui vaut pour tous les magasins qui commencent par lui
   const regleMarque = (label, rules) => { const w = ruleKey(label).split(' ')[0], r = w && rules[w]; return r && (r.tout || marque(label)) ? r : null; };
   const ruleFor = (label, rules) => rules[ruleKey(label)] || regleMarque(label, rules);
   // Magasin "toujours en commun" : ses achats se rangent sans rien demander
@@ -282,32 +250,36 @@
     const solo = c === 'resto' && item.amount < 2000;
     return { do: commune(c) && !solo ? 'share' : 'perso', cat: c, why: 'habitude' };
   }
-  const payees = (rec, moi, today) => new Set(rec.filter(r => r.payer === moi && ['logement', 'factures', 'abos'].includes(r.cat) && !(r.to && r.to < ymOf(today))).map(r => r.cat));
+  const CHARGES = ['logement', 'factures', 'abos'];
+  const payees = (rec, moi, today) => new Set(rec.filter(r => r.payer === moi && CHARGES.includes(r.cat) && !(r.to && r.to < ymOf(today))).map(r => r.cat));
   const FADES = new Set('les des une pour avec charge appart sepa facture paris france client particulier'.split(' '));
   const parlants = s => mots(s).split(' ').map(m => m.replace(/s$/, '')).filter(m => m.length > 2 && !/^\d/.test(m) && !FADES.has(m));
   const memeNom = (x, y) => { const m = new Set(parlants(x)); return parlants(y).some(w => m.has(w)); };
+  // Peut-être une charge fixe, déjà comptée chaque mois : même sujet, même montant ou même nom. Même test en SQL (interne.recevoir).
+  function chargeFixe(item, cat, rec, moi) {
+    const tot = ymOf(addDays(item.date, 6)), tard = ymOf(addDays(item.date, -6));
+    return rec.some(r => r.payer === moi && r.from <= tot && !(r.to && r.to < tard) && (CHARGES.includes(r.cat) && r.cat === cat || r.steps.some(s => s.amount === item.amount) || memeNom(r.label, item.label)));
+  }
   // Cette ligne est-elle déjà dans les comptes ? "moi" : à qui est la banque. Un relevé PDF a des identifiants en "r…", PocketSmith en chiffres.
   function twin(item, list, moi = 'a') {
-    const jours = d => toDate(d).getTime() / 864e5, pres = e => Math.abs(jours(e.date) - jours(item.date)) <= 4 && e.amount === item.amount, pdf = x => /^r/.test(x);
+    const loin = e => Math.abs(Date.parse(e.date) - Date.parse(item.date)) / 864e5, pdf = x => /^r/.test(x), proche = (l, note = () => 0) => l.sort((x, y) => note(y) - note(x) || loin(x) - loin(y))[0] || null;
     if (item.partner) {
-      const payer = item.out ? moi : other(moi); // le même virement peut déjà venir de la banque de l'autre
-      return list.find(e => e.type === 'remboursement' && e.payer === payer && pres(e) && (!e.ps || pdf(e.ps) !== pdf(item.id))) || null;
+      // Le même virement peut déjà venir de la banque de l'autre
+      const payer = item.out ? moi : other(moi), libres = list.filter(e => e.type === 'remboursement' && (!e.ps || pdf(e.ps) !== pdf(item.id))), lots = new Map();
+      // "Tout régler" note un remboursement par espace, mais il n'y a qu'un virement : c'est leur somme qui compte
+      for (const e of libres) if (e.lot) lots.set(e.lot, [...(lots.get(e.lot) || []), e]);
+      const sommes = [...lots.values()].filter(l => l.length > 1).map(l => { const n = balance(l); return { ...l[0], amount: Math.abs(n), payer: n > 0 ? 'a' : 'b', tous: l.map(e => e.id) }; });
+      return proche([...sommes, ...libres].filter(e => e.payer === payer && e.amount === item.amount && loin(e) <= 4));
     }
-    const l = list.filter(e => e.type === 'depense' && !e.ps && e.payer === moi);
-    return l.find(e => e.src !== 'fixe' && pres(e)) || l.find(e => e.src === 'fixe' && ymOf(e.date) === ymOf(item.date) && (e.amount === item.amount || memeNom(e.label, item.label))) || null;
+    const l = list.filter(e => e.type === 'depense' && !e.ps && e.payer === moi), juste = e => e.amount === item.amount, nomme = e => memeNom(e.label, item.label);
+    // Une échéance du 1er est souvent prélevée quelques jours avant ou après : on prend la plus ressemblante, puis la plus proche
+    return proche(l.filter(e => e.src !== 'fixe' && juste(e) && loin(e) <= 4)) || proche(l.filter(e => e.src === 'fixe' && (ymOf(e.date) === ymOf(item.date) || loin(e) <= 6) && (juste(e) || nomme(e))), e => 2 * nomme(e) + juste(e));
   }
   // Les achats d'un même magasin se trient d'un seul geste
   function groupes(items) {
     const g = new Map();
     for (const i of items) { const k = i.partner ? i.id : ruleKey(i.label) || i.id; if (!g.has(k)) g.set(k, []); g.get(k).push(i); }
     return [...g].map(([k, l]) => ({ k, l }));
-  }
-
-  // Ticket : chaque article va à "a", "b" ou "c" (commun). Ce qui manque au total est commun.
-  function ticketShareA(items, total, pctA) {
-    let a = 0, b = 0;
-    for (const i of items) if (i.who === 'a') a += i.amount; else if (i.who === 'b') b += i.amount;
-    return Math.min(total, Math.max(0, a + Math.round((total - a - b) * pctA / 100)));
   }
 
   function toCsv(list, names, space = () => '') {
@@ -318,5 +290,5 @@
       .map(r => r.map(q).join(';')).join('\r\n');
   }
 
-  return { categories, cat, motCat, guessCat, commune, plain, other, iso, ymOf, toDate, addDays, addMonths, lastDay, validDate, toCents, shareA, effectA, balance, spaceOf, balances, spaceFor, settlements, stepAmount, occurrences, ledger, stats, debut, usual, parseQuick, readPocketSmith, cleanLabel, ruleKey, marque, ruleFor, auto, mapCategory, fromPocketSmith, suggest, payees, twin, groupes, ticketShareA, toCsv };
+  return { categories, cat, motCat, guessCat, commune, plain, other, iso, ymOf, toDate, addDays, addMonths, lastDay, validDate, toCents, shareA, effectA, balance, spaceOf, balances, spaceFor, settlements, stepAmount, occurrences, ledger, stats, debut, usual, parseQuick, cleanLabel, ruleKey, marque, ruleFor, auto, suggest, payees, memeNom, chargeFixe, twin, groupes, toCsv };
 });

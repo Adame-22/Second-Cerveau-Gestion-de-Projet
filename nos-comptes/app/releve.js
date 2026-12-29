@@ -52,12 +52,18 @@
     });
   }
 
+  // Les dates écrites avec leur année : "31/10/2026", "31 octobre 2026"
+  const completes = t => [...plat(t).matchAll(new RegExp('(?<![\\d/.])(\\d{1,2})(?:[/.-](\\d{1,2})[/.-](\\d{4})|(?:er)? ' + MOT + ' (\\d{4}))(?!\\d)', 'g'))].map(m => (m[3] || m[5]) + '-' + p2(m[4] ? mois(m[4]) : m[2]) + '-' + p2(m[1])).filter(L.validDate);
+
   // ---- 3. en-têtes de colonnes ----
-  const TETES = [['debit', /\bdebits?\b|\bretraits?\b|argent sortant|\bsorties\b|\bdepenses\b|money out/], ['credit', /\bcredits?\b|\bversements?\b|\bdepots?\b|argent entrant|\bentrees\b|\brevenus\b|money in/], ['solde', /\bsoldes?\b|\bbalance\b/]];
+  const TETES = [['debit', /\bdebit(?:s|es?|eurs?|rices?)?\b|\bretraits?\b|argent sortant|\bsorties\b|\bdepenses\b|money out/], ['credit', /\bcredit(?:s|es?|eurs?|rices?)?\b|\bversements?\b|\bdepots?\b|argent entrant|\bentrees\b|\brevenus\b|\brecettes\b|money in/], ['solde', /\bsoldes?\b|\bbalance\b/]];
+  const MOT_TITRE = /^(?:dates?|jour|valeurs?|operations?|ope|libelles?|natures?|descriptions?|details?|references?|soldes?|balance|montants?|euros?|eur|retraits?|versements?|depots?|sorties|entrees|depenses|revenus|recettes|argent|sortant|entrant|money|in|out|comptes?|mouvements?|devise|des?|du|en|la|les|et|vos|votre|(?:de|cre)(?:bit|dit)\w*)$/;
   function tete(l) {
-    const t = plat(l.t); if (t.length !== l.t.length || /\d,\d{2}/.test(t)) return null;
-    const o = {}; for (const [k, re] of TETES) { const m = t.match(re); if (m) { const a = m.index, z = a + m[0].length; o[k] = (l.xs[a] + l.xs[z]) / 2; } }
-    return o.debit !== undefined && o.credit !== undefined ? o : null;
+    const t = plat(l.t); if (t.length !== l.t.length || /\d,\d{2}/.test(t) || jour(l.t)) return null;
+    const o = {}, ou = {}; for (const [k, re] of TETES) { const m = t.match(re); if (m) { const a = m.index, z = a + m[0].length; o[k] = (l.xs[a] + l.xs[z]) / 2; ou[k] = a; } }
+    if (o.debit === undefined || o.credit === undefined) return null;
+    // Deux cases séparées, ou rien que des mots de titre : "RETRAIT DAB CREDIT AGRICOLE" n'est pas un en-tête
+    return t.slice(Math.min(ou.debit, ou.credit), Math.max(ou.debit, ou.credit)).includes('\t') || t.split(/[^a-z]+/).every(m => m.length < 2 || MOT_TITRE.test(m)) ? o : null;
   }
   // Un titre peut tenir sur deux lignes ("Argent" au-dessus de "sortant") : chaque mot du dessous rejoint celui du dessus
   function titres(page, n) {
@@ -68,7 +74,11 @@
     return tete({ t: haut.map(k => k.t).join('\t'), xs: haut.flatMap(k => [...k.xs, k.a]) });
   }
 
-  const RE_SOLDE = /\bsoldes?\b|\breport (?:a nouveau|du|au|de la page)|\ba reporter\b|\bbalance\b/, RE_TOTAL = /\btotal|\btotaux\b|\bsous[- ]total/;
+  const RE_SOLDE = /\bsoldes?\b|\breport (?:a nouveau|du|au|de la page)|\ba reporter\b|\bbalance\b/, RE_TOTAL = /\btotal\b|\btotaux\b/;
+  // Sur une ligne d'opération, il faut que le libellé commence ainsi : Total Access, New Balance ou une solderie sont des magasins
+  const UN_SOLDE = /^(?:(?:votre|le|ancien|nouveau|dernier|precedent|opening|closing|report(?: d[ue])?) )*(?:soldes?(?! de tout compte)|balance)\b|^report(?: (?:a nouveau|du|au|de la page)|\W*$)|^a reporter\b/;
+  const UN_TOTAL = /^(?:sous[- ]total|totaux|total (?:des|de la|de vos|du (?:mois|releve|compte|debit|credit)|general|au|en|mouvements?|operations?|debits?|credits?))\b/;
+  const AVANT = /\b(?:ancien|precedent|initial|depart|debut|ouverture|opening)\b/, APRES = /\b(?:nouveau|final|fin|cloture|closing)\b/;
 
   // ---- 4. lecture ----
   // Certaines banques en ligne écrivent "Carrefour   02.11.2026   -45,20 €" : on remet la date devant
@@ -93,8 +103,8 @@
     if (texte.replace(/\s/g, '').length < 40) return { erreur: 'image' };
     const point = !tout.some(l => montants(l, false).length), T = L1.map(p => p.map((l, n) => titres(p, n))), colonnes = T.some(p => p.some(Boolean));
     // Date de fin du relevé : la plus récente date complète du document, pour deviner l'année des "02/11"
-    const pleines = [...plat(texte).matchAll(new RegExp('(?<![\\d/.])(\\d{1,2})(?:[/.-](\\d{1,2})[/.-](\\d{4})|(?:er)? ' + MOT + ' (\\d{4}))(?!\\d)', 'g'))]
-      .map(m => (m[4] || m[3]) && (m[3] || m[5]) + '-' + p2(m[4] ? mois(m[4]) : m[2]) + '-' + p2(m[1])).filter(d => L.validDate(d) && d <= today).sort();
+    // "Relevé de novembre 2026" vaut pour la fin du mois.
+    const pleines = [...completes(texte), ...[...plat(texte).matchAll(new RegExp('\\b' + MOT + ' (\\d{4})\\b', 'g'))].map(m => m[2] + '-' + p2(mois(m[1]))).map(m => (m === L.ymOf(today) ? today : m + '-' + p2(L.lastDay(m))))].filter(d => L.validDate(d) && d <= today).sort();
     const fin = pleines[pleines.length - 1] || today;
     const dater = d => {
       const suite = '-' + p2(d.m) + '-' + p2(d.j);
@@ -117,28 +127,31 @@
       for (const [n, l] of page.entries()) {
         const h = T[np][n]; if (h) { col = h; ouverte = null; continue; }
         const t = plat(l.t), d = jour(l.t), ms = montants(l, point).map(m => ({ ...m, k: cote(m, col || (colonnes ? { debit: 1e9, credit: 2e9 } : null)) })).filter(m => m.k);
-        const sigle = ms.filter(m => m.k !== 'solde');
-        if (RE_SOLDE.test(t) && !/\b(?:cb|carte|vir|virement|prlv)\b/.test(t)) {
+        const sigle = ms.filter(m => m.k !== 'solde'), m = sigle[0];
+        let x0 = d ? d.long : 0; const v = d && jour(l.t.slice(x0)); if (v) x0 += v.long; // date de valeur, juste après
+        const suit = !d && ouverte && avant && avant.y - l.y < 2.6 * Math.max(l.h, avant.h) && l.xs[0] >= ouverte.x - 6 && ouverte.suite.length < 6; // la suite du libellé au-dessus
+        const libelle = l.t.slice(x0, m && m.a > x0 ? m.a : undefined), nu = plat(libelle).replace(/^[\W_]+/, '').replace(/\s+/g, ' '), stricte = d || suit && !(m && ouverte.m);
+        if (stricte ? UN_SOLDE.test(nu) : RE_SOLDE.test(t) && !/\b(?:cb|carte|vir|virement|prlv)\b/.test(t)) {
           const libres = ms.length ? ms : montants(l, point); ouverte = null;
-          if (libres.length) { const m = libres[libres.length - 1], neg = m.signe === '-' || /\bdebiteur\b/.test(t) || (m.k === 'debit' && col); soldes.push({ rang: ops.length, n: neg ? -m.n : m.n }); }
+          if (libres.length) { const x = libres[libres.length - 1], neg = x.signe === '-' || /\bdebiteur\b/.test(t) || (x.k === 'debit' && col); soldes.push({ rang: ops.length, n: neg ? -x.n : x.n, sens: AVANT.test(t) ? -1 : APRES.test(t) ? 1 : 0, le: completes(l.t)[0] }); }
           continue;
         }
-        // Deux montants côte à côte hors d'une opération : peut-être les totaux débit et crédit
-        if (!d) { const m = montants(l, point); for (let i = 1; i < m.length; i++) paires.push([m[i - 1].n, m[i].n]); }
-        if (RE_TOTAL.test(t)) { ouverte = null; continue; }
+        // Deux montants côte à côte hors d'une opération : peut-être les totaux débit et crédit, rangés par leur colonne ou par le mot devant eux
+        if (!d) {
+          let z = 0; const c = montants(l, point).map(x => { const mot = t.slice(z, x.a), k = TETES.slice(0, 2).find(([, re]) => re.test(mot)); z = x.z; return { n: x.n, k: col && cote(x, col) || k && k[0] }; });
+          for (let i = 1; i < c.length; i++) { const [x, y] = [c[i - 1], c[i]], envers = x.k === 'credit' && y.k !== 'credit' || y.k === 'debit' && x.k !== 'debit'; if (x.k !== 'solde' && y.k !== 'solde') paires.push({ d: envers ? y.n : x.n, c: envers ? x.n : y.n, sur: envers || x.k !== y.k }); }
+        }
+        if (stricte ? UN_TOTAL.test(nu) || /^total\W*$/.test(nu) && sigle.length > (d ? 1 : 0) : RE_TOTAL.test(t)) { ouverte = null; continue; }
         if (d) {
-          const date = dater(d); let x0 = d.long, reste = l.t.slice(x0);
-          const v = jour(reste); if (v) { x0 += v.long; reste = l.t.slice(x0); } // date de valeur, juste après
-          const m = sigle[0], fini = m ? l.t.slice(x0, m.a) : reste;
-          const nom = fini.replace(/[\t\s|]+(?:\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?)?[\t\s|]*$/, ''); // date de valeur en fin de libellé
+          const date = dater(d), nom = libelle.replace(/[\t\s|]+(?:\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?)?[\t\s|]*$/, ''); // date de valeur en fin de libellé
           const debut = x0 + (l.t.slice(x0).match(/^[\s|]*/)[0].length);
           ouverte = date && nom.trim() ? { date, brut: nom.trim(), suite: [], x: l.xs[debut], y: l.y, m } : null;
-          if (ouverte && m) { ouverte.n = m.n; ouverte.k = m.k; ops.push(ouverte); const c = ms.find(x => x.k === 'solde'); if (c) soldes.push({ rang: ops.length, n: c.signe === '-' ? -c.n : c.n }); } // solde courant, sur la même ligne
+          if (ouverte && m) { ouverte.n = m.n; ouverte.k = m.k; ops.push(ouverte); const c = ms.find(x => x.k === 'solde'); if (c) soldes.push({ rang: ops.length, n: c.signe === '-' ? -c.n : c.n, sens: 0 }); } // solde courant, sur la même ligne
           avant = l; continue;
         }
         // Ligne sans date : la suite du libellé au-dessus, parfois avec son montant
-        if (ouverte && avant && avant.y - l.y < 2.6 * Math.max(l.h, avant.h) && l.xs[0] >= ouverte.x - 6 && ouverte.suite.length < 6) {
-          if (!ouverte.m && sigle.length) { const m = sigle[0]; Object.assign(ouverte, { m, n: m.n, k: m.k }); ops.push(ouverte); if (l.t.slice(0, m.a).trim()) ouverte.suite.push(l.t.slice(0, m.a).trim()); }
+        if (suit) {
+          if (!ouverte.m && m) { Object.assign(ouverte, { m, n: m.n, k: m.k }); ops.push(ouverte); if (l.t.slice(0, m.a).trim()) ouverte.suite.push(l.t.slice(0, m.a).trim()); }
           else ouverte.suite.push(l.t.trim());
           avant = l;
         } else ouverte = null;
@@ -148,19 +161,21 @@
 
     // ---- 5. contrôle : chaque opération doit être prise entre deux soldes qui tombent juste ----
     const eff = o => (o.k === 'credit' ? o.n : -o.n), cumul = [0]; for (const o of ops) cumul.push(cumul[cumul.length - 1] + eff(o));
-    const total = cumul[ops.length], ok = new Array(ops.length).fill(false);
-    for (const a of soldes) for (const b of soldes) if (b.rang > a.rang && b.n - a.n === cumul[b.rang] - cumul[a.rang]) for (let i = a.rang; i < b.rang; i++) ok[i] = true;
-    const somme = k => ops.reduce((n, o) => n + (o.k === k ? o.n : 0), 0);
-    const D = somme('debit'), C = somme('credit'), verifie = ok.every(Boolean) || soldes.some(a => soldes.some(b => a !== b && b.n - a.n === total)) || paires.some(([x, y]) => x + y > 0 && (x === D && y === C || x === C && y === D));
+    const total = cumul[ops.length], ok = new Array(ops.length).fill(false), suivi = (a, b) => a !== b && a.sens <= 0 && b.sens >= 0 && !(a.le > b.le); // l'ancien solde, puis le nouveau
+    for (const a of soldes) for (const b of soldes) if (b.rang > a.rang && suivi(a, b) && b.n - a.n === cumul[b.rang] - cumul[a.rang]) for (let i = a.rang; i < b.rang; i++) ok[i] = true;
+    // Sans colonnes ni signes, rien ne dit si l'argent sort ou rentre : un total juste ne prouve rien
+    const somme = k => ops.reduce((n, o) => n + (o.k === k ? o.n : 0), 0), D = somme('debit'), C = somme('credit'), signes = colonnes || ops.some(o => o.m.signe);
+    const verifie = signes && (ok.every(Boolean) || soldes.some(a => soldes.some(b => suivi(a, b) && b.n - a.n === total))) || paires.some(p => p.d === D && p.c === C && (p.sur ? D + C > 0 : D > 0));
 
     // ---- 6. lignes à trier ----
     const moi = partner && new RegExp('(^|[^\\p{L}])' + plat(partner).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=[^\\p{L}]|$)', 'u'), vus = {};
     const items = ops.map(o => {
-      const entier = [o.brut, ...o.suite].join(' ').replace(/\s+/g, ' '), out = o.k === 'debit', deux = !!moi && moi.test(plat(entier)), k = o.date + '|' + o.n + '|' + out + '|' + plat(o.brut).replace(/\s+/g, ' ');
+      const entier = [o.brut, ...o.suite].join(' ').replace(/\s+/g, ' '), out = o.k === 'debit', deux = !!moi && !MARCHAND.test(o.brut) && (/^\W*vir/i.test(o.brut) || !CARTE.test(entier)) && moi.test(plat(entier)), k = o.date + '|' + o.n + '|' + out + '|' + plat(o.brut).replace(/\s+/g, ' ');
       vus[k] = (vus[k] || 0) + 1;
       const label = nommer(o);
       return { id: 'r' + empreinte(k + '#' + vus[k]), date: o.date, amount: o.n, out, partner: deux, label, cat: deux ? 'autre' : categorie(label, entier), labels: [] };
     }).filter(i => i.amount > 0);
+    if (!items.length) return { erreur: 'illisible', forme: forme(pages) };
     const dates = items.map(i => i.date).sort();
     return { items, verifie, ops: ops.length, de: dates[0], a: dates[dates.length - 1], forme: verifie ? '' : forme(pages) };
   }
@@ -183,6 +198,8 @@
   ];
   const ACHAT = /^\W*(?:paiement|achat|facture|op[ée]ration|carte|cb)\b/i, DATE = /\b\d{1,2}[/.]\d{1,2}\b|\bfact \d{6}\b/i, FINI = /(?:\bfact \d{6}|\b\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)\s*$/i;
   const NUMERO = /\b(?:cb|carte)\s*(?:n[°o.]|num[ée]ro)?\s*[*xX\d]{4,}/i;
+  // Payé par carte ou prélevé : c'est un magasin, même s'il porte le prénom de l'autre. Même test en SQL (interne.marchand).
+  const MARCHAND = /^\W*(?:(?:paiement|achat|facture|facturette|op[ée]ration|d[ée]pense)s?\s+(?:(?:par|de|en)\s+)?)?(?:carte|cb|psc)\b|^\W*(?:achats?|prlv|pr[ée]l[èe]vements?)\b/i, CARTE = /\b(?:cb|carte)\s*(?:n[°o.]|num[ée]ro|:)?\s*[*xX\d]{4,}/i;
   function nommer(o) {
     const net = s => NOMS.reduce((t, [re, par]) => t.replace(re, par), s).trim(), entier = [o.brut, ...o.suite].join(' ').replace(/\s+/g, ' ');
     if (/\bretrait\b/i.test(entier) && !/\bachat|\bpaiement/i.test(entier)) return "Retrait d'argent";
@@ -228,5 +245,5 @@
     finally { tache.destroy().catch(() => {}); }
   }
 
-  return { lire, ouvrir, forme, lignes, jour, montants, nommer };
+  return { lire, ouvrir, forme, lignes, jour, montants, nommer, marchand: t => MARCHAND.test(t) };
 });

@@ -53,6 +53,13 @@ test('modifier un réglage garde les autres', async () => {
   const f = fauxSupabase({ seed: { 'config/couple': { a: { name: 'A' }, b: { name: 'B' }, pctA: 50 } } }), x = await pret(f);
   await x.B.db.doc('config/couple').update({ a: { name: 'Al' } }); await pause(); assert.deepEqual(f.store.get('config/couple'), { a: { name: 'Al' }, b: { name: 'B' }, pctA: 50 });
 });
+test('ranger plusieurs lignes : un seul envoi, et ce que l\'autre a corrigé pendant la coupure reste', async () => {
+  const f = fauxSupabase({ seed: { 'expenses/e1': D('Un'), 'expenses/e2': D('Deux'), 'expenses/e3': D('Trois') } }), x = await pret(f), direct = f.evt; f.panne = true;
+  for (const i of [1, 2, 3]) x.B.db.doc('expenses/e' + i).update({ cat: 'maison' }); await pause(); assert.equal(x.exp().e2.cat, 'maison'); assert.equal(enFile(x.ls), 3);
+  f.evt = null; f.ecrire('expenses/e1', D('Un corrigé', { amount: 999, by: 'b' })); await pause(5); f.evt = direct;
+  f.panne = false; f.calls.length = 0; x.ecoutes.online(); await pause(60);
+  assert.deepEqual(f.calls, [['upsert', 3]]); assert.deepEqual(f.store.get('expenses/e1'), D('Un corrigé', { amount: 999, by: 'b', cat: 'maison' })); assert.equal(f.store.get('expenses/e3').cat, 'maison'); assert.equal(enFile(x.ls), 0);
+});
 test('notification : une seule, en partant, et seulement pour les nouvelles lignes', async () => {
   const f = fauxSupabase({ seed: { 'expenses/e1': D('Un') } }), x = await pret(f);
   x.B.db.doc('expenses/n1').set(D('Neuf')); x.B.db.doc('expenses/e1').set(D('Un bis')); await pause(); assert.equal(x.envois.length, 0);

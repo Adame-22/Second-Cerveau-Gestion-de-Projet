@@ -38,7 +38,7 @@ node build.js && node tests/ecrans.js                         # tous les écrans
 createdb essai && psql -v ON_ERROR_STOP=1 -d essai -f tests/droits.sql   # droits et réception, sur un Postgres vide
 ```
 
-`tests/releves.js` imprime de faux relevés dans six mises en page ; `tests/banque.json` vérifie que l'appli et la base reconnaissent les magasins de la même façon.
+`tests/releves.js` imprime de faux relevés dans six mises en page ; `tests/banque.json` vérifie que l'appli et la base reconnaissent de la même façon les magasins, les charges fixes et les virements entre vous.
 
 ## Accès
 
@@ -55,27 +55,28 @@ Montants en centimes entiers. Table `commun` (`col`, `id`, `data`) pour ce qui e
 | `col` | `data` |
 |---|---|
 | `config` (`id` = `couple`) | `{a:{name}, b:{name}, pctA, main}` : `pctA` est la part habituelle de `a`, en % ; `main` est le nom de l'espace de base |
-| `expenses` | `{type, label, amount, date, payer, split, pctA, shareA, cat, project, note, src, ps, auto, by, at, deleted}` |
+| `expenses` | `{type, label, amount, date, payer, split, pctA, shareA, cat, project, note, src, ps, lot, auto, by, at, deleted}` |
 | `recurring` | `{label, cat, payer, split, pctA, day, from, to, every, project, steps:[{from, amount}]}` |
 | `projects` | Les espaces : `{name, budget, closed, cats, emoji}`. `cats` : catégories qui y sont rangées d'office |
 | `categories` | `{name, emoji, hue, budget, mots, off, at}`. Même `id` qu'une catégorie d'origine : elle la modifie ; sinon elle s'ajoute |
 
 `perso` contient `prefs`, `rules` (règles apprises, par magasin ; `auto` : toujours en commun), `seen` (lignes déjà triées) et `inbox` (`{at, items}`, lignes de banque à trier ; `project` y indique l'espace d'un virement entre vous deux).
 
-Les achats de `b` et ses règles ne sont pas en base : ils restent sur son téléphone (`localStorage`, clé `nc:tri`), effacés à la déconnexion. La base ne garde d'elle que des empreintes de lignes triées, pour ne pas les reproposer.
+Les achats de `b` et ses règles ne sont pas en base : ils restent sur son téléphone (`localStorage`, clé `nc:tri`), effacés à la déconnexion. Une ligne d'un relevé dont le total n'a pas pu être vérifié y porte `doute` : elle ne se range jamais toute seule. La base ne garde d'elle que des empreintes de lignes triées, pour ne pas les reproposer.
 
 ### Le tri du matin
 
 Une tâche planifiée de Claude lit la banque de `a` en lecture seule, puis passe par deux fonctions fermées à l'appli :
 
 1. `select interne.tri_etat();` dit depuis quand lire, ce qui est déjà connu, et les catégories du couple ;
-2. `select interne.recevoir('[{"id":1,"date":"2027-01-02","amount":-54.3,"payee":"CB CARREFOUR FACT 020127","cat":"courses"}]');` range les magasins « toujours en commun » dans les comptes et laisse le reste à trier. Une ligne connue, supprimée ou d'avant la date de départ n'est jamais reprise ; un achat qui ressemble à une ligne déjà notée attend toujours une décision.
+2. `select interne.recevoir('[{"id":1,"date":"2027-01-02","amount":-54.3,"payee":"CB CARREFOUR FACT 020127","cat":"courses"}]');` range les magasins « toujours en commun » dans les comptes et laisse le reste à trier. Une ligne connue, supprimée ou d'avant la date de départ n'est jamais reprise ; un achat qui ressemble à une ligne déjà notée ou à une charge fixe attend toujours une décision. Un magasin payé par carte ou prélevé n'est jamais pris pour un virement, même s'il porte le prénom de `b`.
 
 - `type` : `depense`, `remboursement` (`payer` a rendu l'argent) ou `solde` (`payer` est la personne à qui l'on doit).
 - `split` : `pct` (selon `pctA`), `a` ou `b` (tout pour une personne), `amt` (`shareA` centimes pour `a`).
 - `project` : l'espace de la ligne ; vide ou inconnu = espace de base. Un remboursement ou un solde ne compte que dans le sien.
 - `ps` : identifiant de la transaction bancaire, pour ne jamais compter une ligne deux fois. Des chiffres pour la banque de `a`, une empreinte en `r…` pour un relevé.
-- `auto` : rangée sans rien demander, parce que le magasin est « toujours en commun ».
+- `lot` : remboursements notés ensemble par « Tout régler », un par espace. La banque n'en montre qu'un virement, du montant de leur somme.
+- `auto` : rangée sans rien demander, parce que le magasin est « toujours en commun ». Toujours avec le partage habituel et l'espace de la catégorie, même si un achat précédent a été partagé autrement.
 - Supprimer, c'est `deleted: true` : l'autre personne garde la trace.
 - Les échéances des charges fixes sont calculées, jamais enregistrées. Pour en modifier une seule, on écrit `expenses` / `r_<charge>_<AAAA-MM>`.
 - Ajouter une dépense en SQL : `select interne.ajouter('Courses', 54.30, 'a', categorie => 'courses');`. La changer d'espace : `select interne.espace('<id>', 'Voyage');`

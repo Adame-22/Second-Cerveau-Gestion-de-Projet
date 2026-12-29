@@ -40,10 +40,12 @@ function charges(m, l) {
 // Les échéances calculées se règlent depuis leur charge fixe : on ne déplace que les vraies lignes
 const rangeables = rows => rows.filter(e => e.type === 'depense' && S.exp.some(x => x.id === e.id) && e.src !== 'fixe');
 
+// Seuls les champs choisis sont écrits : ce que l'autre a corrigé entre-temps reste, à l'aller comme au retour
 async function deplacer(l, patch, msg) {
-  const avant = l.map(e => ({ ...e })), ok = [];
-  await Promise.all(l.map(async e => { if (await write('set', 'expenses/' + e.id, { ...body(e), ...patch, by: S.me, at: e.at || Date.now() })) ok.push(e.id); }));
-  if (ok.length) toast(msg(ok.length), () => { for (const e of avant) if (ok.includes(e.id)) write('set', 'expenses/' + e.id, body(e)); });
+  const champs = [...Object.keys(patch), 'by'], vifs = l.map(e => S.exp.find(x => x.id === e.id)).filter(e => e && !e.deleted), ok = [];
+  const avant = vifs.map(e => [e.id, Object.fromEntries(champs.map(k => [k, e[k] ?? '']))]);
+  await Promise.all(vifs.map(async e => { if (await write('update', 'expenses/' + e.id, { ...patch, by: S.me })) ok.push(e.id); }));
+  if (ok.length) toast(msg(ok.length), () => { for (const [id, v] of avant) if (ok.includes(id)) write('update', 'expenses/' + id, v); });
 }
 
 Object.assign(ACT, {

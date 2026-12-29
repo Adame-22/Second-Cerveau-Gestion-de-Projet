@@ -54,3 +54,38 @@ test('date après le libellé, comme dans les banques en ligne', () => {
   const l = [[760, [40, 'Relevé 01.11.2026 au 30.11.2026']], [700, [40, 'Description'], [300, 'Date'], [0, 'c|Montant']], [660, [40, 'CARREFOUR VALMONT'], [300, '02.11.2026'], [0, 'c|-45,20€']], [651, [40, 'Mastercard, supermarché']], [630, [40, 'SAM DURAND'], [300, '05.11.2026'], [0, 'c|+281,00€']], [600, [40, 'Votre ancien solde'], [0, 'c|+100,00€']], [588, [40, 'Votre nouveau solde'], [0, 'c|+335,80€']]];
   const r = lire(l); assert.deepEqual(r.items.map(i => [i.date, i.amount, i.out, i.partner, i.label]), [['2026-11-02', 4520, true, false, 'Carrefour Valmont'], ['2026-11-05', 28100, false, true, 'Sam Durand']]); assert.equal(r.verifie, true);
 });
+// Une ligne d'achat par nom, puis le solde qui doit tomber juste
+const achats = (noms, avant = base) => { let y = 660, n = 100000; const l = noms.map((nom, i) => { n -= 1000 + i; return [y -= 20, [40, '0' + (i + 2) + '/11'], [90, nom], [0, 'd|' + ((1000 + i) / 100).toFixed(2).replace('.', ',')]]; }); return [...avant, ...l, [y - 20, [90, 'Nouveau solde au 30/11/2026'], [0, 'c|' + (n / 100).toFixed(2).replace('.', ',')]]]; };
+test('Total Access, New Balance ou une solderie sont des magasins, pas des totaux ni des soldes', () => {
+  const noms = ['CB TOTAL ACCESS 01/11', 'CB TOTALENERGIES VALMONT 01/11', 'PRLV SEPA TOTAL ENERGIES', 'PAIEMENT PSC NEW BALANCE MONTVAL', 'NEW BALANCE MONTVAL', 'CB SOLDERIE LUNE 01/11', 'TOTAL', 'VIR SOLDE DE TOUT COMPTE'], r = lire(achats(noms));
+  assert.equal(r.verifie, true); assert.deepEqual(r.items.map(i => i.label), ['Total Access', 'Totalenergies Valmont', 'Total Energies', 'New Balance Montval', 'New Balance Montval', 'Solderie Lune', 'Total', 'Solde De Tout Compte']);
+  // Le nom sur la ligne du dessous, avec ou sans le montant
+  const deux = lire([...base, [660, [40, '02/11'], [90, 'CARTE X1234 01/11'], [0, 'd|60,00']], [651, [90, 'TOTAL ACCESS VALMONT']], [630, [40, '03/11'], [90, 'CARTE X1234 02/11']], [621, [90, 'NEW BALANCE'], [0, 'd|75,00']], [612, [90, 'PAIEMENT EN LIGNE']], [590, [90, 'Total des opérations'], [0, 'd|135,00'], [0, 'c|0,00']], [570, [90, 'Nouveau solde'], [0, 'c|865,00']]]);
+  assert.equal(deux.verifie, true); assert.deepEqual(deux.items.map(i => [i.label, i.amount]), [['Total Access Valmont', 6000], ['New Balance', 7500]]);
+});
+test('soldes et totaux datés, ou collés sous la dernière opération : jamais pris pour des achats', () => {
+  const l = [[760, [40, 'Relevé du 01/11/2026 au 30/11/2026']], tete, [680, [40, '01/11'], [90, 'ANCIEN SOLDE CREDITEUR'], [0, 'c|1 000,00']], [660, [40, '02/11'], [90, 'CB JOW 01/11'], [0, 'd|45,20']]];
+  for (const [nom, ...m] of [['TOTAL DES OPERATIONS', [0, 'd|45,20'], [0, 'c|0,00']], ['Total', [0, 'd|45,20'], [0, 'c|0,00']], ['Totaux', [0, 'd|45,20'], [0, 'c|0,00']], ['SOLDE CREDITEUR AU 30/11/2026', [0, 'c|954,80']], ['Report du solde', [0, 'c|954,80']]])
+    for (const dessous of [[651, [90, nom], ...m], [640, [40, '30/11'], [90, nom], ...m]]) { const r = lire([...l, dessous, [600, [40, '30/11'], [90, 'NOUVEAU SOLDE'], [0, 'c|954,80']]]); assert.deepEqual([r.verifie, r.items.map(i => i.label)], [true, ['Jow']], nom); }
+});
+test('un retrait au Crédit Agricole n\'est pas une ligne de titres', () => {
+  const r = lire([...base, [660, [40, '02/11'], [90, 'CARTE X1234 01/11 A 14H05'], [0, 'd|60,00']], [651, [90, 'RETRAIT DAB CREDIT AGRICOLE']], [630, [40, '03/11'], [90, 'CB JOW 02/11'], [0, 'd|45,20']], [610, [90, 'Nouveau solde'], [0, 'c|894,80']]]);
+  assert.equal(r.verifie, true); assert.deepEqual(r.items.map(i => [i.label, i.amount]), [["Retrait d'argent", 6000], ['Jow', 4520]]);
+});
+test('un magasin qui porte le prénom de l\'autre n\'est pas un virement', () => {
+  const r = lire([...achats(['CB SAM PIZZA 01/11', 'PRLV SEPA SAM ASSURANCES', 'VIR INST SAM MARTIN', 'Paiement à Sam Martin', 'SAM PIZZA']).slice(0, -1), [551, [90, 'Carte : 5355**1234']], [520, [90, 'Nouveau solde'], [0, 'c|949,90']]]);
+  assert.equal(r.verifie, true); assert.deepEqual(r.items.map(i => i.partner), [false, false, true, true, false]);
+});
+test('sans colonnes ni signes, un total juste ne prouve rien', () => {
+  const t = (...m) => [[760, [40, 'Relevé du 01/11/2026 au 30/11/2026']], [700, [40, 'Date'], [90, 'Opération'], ...m], base[2]], noms = ['CB JOW 01/11', 'CB PICARD 04/11'];
+  assert.equal(lire(achats(noms, t())).verifie, false); // tout serait lu comme de l'argent reçu
+  assert.equal(lire([...achats(noms, t().slice(0, 2)).slice(0, -1), [590, [90, 'Total des mouvements'], [0, 'd|20,01'], [0, 'c|0,00']]]).verifie, false);
+  for (const m of [[[0, 'd|Débiteur'], [0, 'c|Créditeur']], [[420, 'Montant débité'], [505, 'Montant crédité']], [[0, 'd|Dépenses'], [0, 'c|Recettes']]]) { const r = lire(achats(noms, t(...m))); assert.deepEqual([r.verifie, r.items.map(i => i.out)], [true, [true, true]], m[0][1]); }
+  // Les mots devant les totaux suffisent, dans un sens comme dans l'autre
+  const mots = (...m) => lire([...achats(noms, base.slice(0, 2)).slice(0, -1), [560, ...m]]).verifie;
+  assert.equal(mots([40, 'Total crédits'], [100, '0,00'], [200, 'Total débits'], [260, '20,01']), true); assert.equal(mots([40, 'Total crédits'], [100, '20,01'], [200, 'Total débits'], [260, '0,00']), false);
+});
+test('l\'année se lit aussi dans « novembre 2026 », et une ligne à zéro ne bloque rien', () => {
+  const r = lire(achats(['CB JOW 01/11'], [[760, [40, 'Relevé de novembre 2026']], [745, [40, 'Capital au 31/12/2024']], tete, base[2]])); assert.deepEqual([r.verifie, r.de], [true, '2026-11-02']);
+  assert.equal(lire([...base, [660, [40, '02/11'], [90, 'COTISATION OFFERTE'], [0, 'd|0,00']], [620, [90, 'Nouveau solde'], [0, 'c|1 000,00']]]).erreur, 'illisible');
+});
