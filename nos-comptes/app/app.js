@@ -230,8 +230,8 @@ const App = (() => {
     return [...by.values()].filter(i => !S.seen[i.id] && !used.has(i.id) && i.date >= since()).sort((x, y) => (x.date < y.date ? 1 : -1));
   }
   const proposal = i => {
-    const s = L.suggest(i, S.rules), cat = s.cat || i.cat, known = s.project === '' || S.proj.some(p => p.id === s.project && !p.closed);
-    return { split: 'pct', pctA: pctDef(), ...s, cat, label: s.label || i.show || i.label, project: known ? s.project : L.spaceFor(cat, S.proj) };
+    const s = L.suggest(i, S.rules), cat = s.cat || i.cat, open = id => id === '' || S.proj.some(p => p.id === id && !p.closed);
+    return { split: 'pct', pctA: pctDef(), ...s, cat, label: s.label || i.show || i.label, project: i.partner ? (open(i.project) ? i.project : null) : open(s.project) ? s.project : L.spaceFor(cat, S.proj) };
   };
   function vBank() {
     if (!S.owner) { location.hash = '#accueil'; return; }
@@ -244,7 +244,7 @@ const App = (() => {
     for (const [i, p] of props.slice(0, 80)) {
       const dup = S.other.has(i.id) ? null : L.twin(i, all), on = k => (p.do === k ? ' class="on"' : '');
       out += `<div class="bk"><div class="h"><b>${i.partner ? EMO.pay : EMO[p.cat] || EMO.autre} ${esc(p.label)}</b><span>${eur(i.amount)}</span></div>
-        <small>${esc(dayName(i.date))}, ${esc(i.partner ? (i.out ? 'virement vers ' : 'virement de ') + name(you()) : L.CAT_NAME[p.cat] || 'Autre')}${i.partner || p.do === 'perso' ? '' : esc(dans(p.project))}${p.why === 'règle' ? ', règle apprise' : ''}</small>
+        <small>${esc(dayName(i.date))}, ${esc(i.partner ? (i.out ? 'virement vers ' : 'virement de ') + name(you()) : L.CAT_NAME[p.cat] || 'Autre')}${p.project === null || p.do === 'perso' ? '' : esc(dans(p.project))}${p.why === 'règle' ? ', règle apprise' : ''}</small>
         ${dup ? `<div class="dup">Ressemble à « ${esc(dup.label || 'Remboursement')} » déjà saisi (${esc(dayName(dup.date).toLowerCase())}).</div><div class="acts"><button type="button" class="on" data-do="b-same" data-id="${esc(i.id)}" data-e="${esc(dup.id)}">C'est la même</button><button type="button" data-do="b-other" data-id="${esc(i.id)}">Non, une autre</button></div>`
         : `<div class="acts">${i.partner ? `<button type="button"${on('pay')} data-do="b-pay" data-id="${esc(i.id)}">Remboursement</button>` : `<button type="button"${on('share')} data-do="b-share" data-id="${esc(i.id)}">Commun, ${esc(splitText(p))}</button>`}<button type="button"${on('perso')} data-do="b-perso" data-id="${esc(i.id)}">Perso</button><button type="button" data-do="b-edit" data-id="${esc(i.id)}">Détailler</button></div>`}</div>`;
     }
@@ -260,7 +260,7 @@ const App = (() => {
   async function classify(i, p) {
     if (p.do === 'perso') return 'perso';
     const pay = p.do === 'pay', payer = pay && !i.out ? you() : S.me;
-    return saveExp({ type: pay ? 'remboursement' : 'depense', label: pay ? 'Remboursement' : p.label, amount: i.amount, date: i.date, payer, split: p.split || 'pct', pctA: p.pctA, shareA: p.shareA, cat: p.cat, project: pay ? payEsp(payer, i.amount) : p.project, note: p.note, src: 'banque', ps: i.id });
+    return saveExp({ type: pay ? 'remboursement' : 'depense', label: pay ? 'Remboursement' : p.label, amount: i.amount, date: i.date, payer, split: p.split || 'pct', pctA: p.pctA, shareA: p.shareA, cat: p.cat, project: pay ? p.project ?? payEsp(payer, i.amount) : p.project ?? '', note: p.note, src: 'banque', ps: i.id });
   }
   const ruleOf = p => (p.do === 'perso' ? { do: 'perso', label: p.label } : { do: 'share', cat: p.cat, label: p.label, split: p.split === 'amt' ? 'pct' : p.split || 'pct', ...(p.split === 'pct' && p.pctA !== pctDef() ? { pctA: p.pctA } : {}), ...(p.project !== L.spaceFor(p.cat, S.proj) ? { project: p.project || '' } : {}) });
   // Espace d'un remboursement : celui dont c'est exactement le solde, sinon le plus gros dû dans ce sens
@@ -465,7 +465,7 @@ const App = (() => {
     'lien-envoi': () => navigator.share({ text: `Rejoins-moi sur nos comptes à deux : ${S.lien}` }).catch(() => {}),
     month: b => { S.month = L.addMonths(S.month || L.ymOf(today()), +b.dataset.n); draw(); }, pick: b => { S.month = b.dataset.ym; draw(); },
     'b-share': b => one(b, 'share'), 'b-perso': b => one(b, 'perso'), 'b-pay': b => one(b, 'pay'),
-    'b-edit': b => { const i = item(b); if (i) { const p = proposal(i); sheet('exp', { label: p.label, amount: i.amount, date: i.date, payer: i.out ? S.me : you(), split: p.split || 'pct', pctA: p.pctA, cat: p.cat, project: p.project }, i); } },
+    'b-edit': b => { const i = item(b); if (i) { const p = proposal(i); sheet('exp', { label: p.label, amount: i.amount, date: i.date, payer: i.out ? S.me : you(), split: p.split || 'pct', pctA: p.pctA, cat: p.cat, project: p.project ?? '' }, i); } },
     'b-same': async b => { const i = item(b), e = S.exp.find(x => x.id === b.dataset.e) || list().find(x => x.id === b.dataset.e); if (i && e && await write('set', 'expenses/' + e.id, { ...body(e), ps: i.id })) { await saveSeen({ ...S.seen, [i.id]: i.date }); toast('Reliée, elle ne comptera qu\'une fois'); draw(); } },
     'b-other': b => { S.other.add(b.dataset.id); draw(); },
     'b-all': () => { const all = list(), pairs = bankItems().slice(0, 80).filter(i => S.other.has(i.id) || !L.twin(i, all)).map(i => [i, proposal(i)]), sh = pairs.filter(p => p[1].do === 'share'), pay = pairs.filter(p => p[1].do === 'pay');
