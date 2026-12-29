@@ -6,25 +6,58 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const CATS = [
-    ['courses', 'Courses', /carrefour|leclerc|lidl|auchan|intermarch|monoprix|franprix|picard|\baldi\b|super ?u\b|biocoop|\bjow\b|casino|supermarch|\bcourses?\b|primeur|march[eé]\b|boucher|fromager/i],
-    ['resto', 'Restos et cafés', /uber ?\*? ?eats|deliveroo|just ?eat|mcdo|burger|subway|\bkfc\b|o'?tacos|\brestau?|\bresto|pizz|sushi|kebab|brioche|boulang|caf[eé]\b|\bbar\b|brasserie|bistro|\bfood\b|d[eé]jeuner|d[iî]ner|ap[eé]ro/i],
-    ['logement', 'Logement', /\bloyer|charges? (de copro|appart|locative)|syndic|\blogement|\bappart/i],
-    ['factures', 'Factures', /\bedf\b|engie|total ?energies? elec|[eé]lectricit|\bgaz\b|\beau\b|veolia|internet|\bbox\b|\bfibre|\bfree\b|\borange\b|\bsfr\b|bouygues|assurance|facture/i],
-    ['maison', 'Maison', /ikea|leroy|castorama|brico|conforama|maisons? du monde|\baction\b|gifi|meuble|d[eé]co\b|m[eé]nager|darty|boulanger\b/i],
-    ['transport', 'Transport', /essence|carburant|gasoil|station|\btotal\b|\besso\b|\bshell\b|p[eé]age|parking|navigo|\bratp\b|\bsncf\b|\btrain\b|m[eé]tro|\btaxi|\bvtc\b|\bbolt\b|\buber\b|voiture|garage|\bvinci\b|\bprlv navigo/i],
-    ['sorties', 'Sorties et loisirs', /cin[eé]ma|\bugc\b|path[eé]\b|concert|mus[eé]e|cultura|\bfnac\b|bowling|escape|th[eé][aâ]tre|\bloisir|\bparc\b|\bjeux?\b|livre/i],
-    ['voyage', 'Voyages', /airbnb|booking|h[oô]tel|\bvol\b|avion|vacances|week-?end|voyage|camping|g[iî]te|transavia|easyjet/i],
-    ['abos', 'Abonnements', /netflix|spotify|disney|canal ?\+|prime video|youtube|deezer|icloud|abonnement|anthropic|openai/i],
-    ['sante', 'Santé', /pharma|m[eé]decin|docteur|doctolib|dentiste|mutuelle|kin[eé]|sant[eé]\b/i],
-    ['bebe', 'Bébé', /b[eé]b[eé]s?\b|\bbb\b|\bcouches\b|cr[eè]che|poussette|biberon|nounou/i],
-    ['cadeaux', 'Cadeaux', /cadeau|anniversaire|no[eë]l\b|fleur/i],
-    ['animaux', 'Animaux', /v[eé]t[eé]rinaire|croquette|zooplus|\bchat\b|\bchien\b|animal/i],
-    ['autre', 'Autre', null],
+  // ---- catégories ----
+  // Celles d'origine : identifiant, nom, nom court, symbole, teinte, mots reconnus
+  const BASE = [
+    ['courses', 'Courses', '', '🛒', 135, /carrefour|leclerc|lidl|auchan|intermarch|monoprix|franprix|picard|\baldi\b|super ?u\b|biocoop|\bjow\b|casino|supermarch|\bcourses?\b|primeur|march[eé]\b|boucher|fromager/i],
+    ['resto', 'Restos et cafés', 'Resto', '🍕', 50, /uber ?\*? ?eats|deliveroo|just ?eat|mcdo|burger|subway|\bkfc\b|o'?tacos|\brestau?|\bresto|pizz|sushi|kebab|brioche|boulang|caf[eé]\b|\bbar\b|brasserie|bistro|\bfood\b|d[eé]jeuner|d[iî]ner|ap[eé]ro/i],
+    ['logement', 'Logement', '', '🏠', 25, /\bloyer|charges? (de copro|appart|locative)|syndic|\blogement|\bappart/i],
+    ['factures', 'Factures', '', '💡', 95, /\bedf\b|engie|total ?energies? elec|[eé]lectricit|\bgaz\b|\beau\b|veolia|internet|\bbox\b|\bfibre|\bfree\b|\borange\b|\bsfr\b|bouygues|assurance|facture/i],
+    ['maison', 'Maison', '', '🛋️', 70, /ikea|leroy|castorama|brico|conforama|maisons? du monde|\baction\b|gifi|meuble|d[eé]co\b|m[eé]nager|darty|boulanger\b/i],
+    ['transport', 'Transport', '', '🚗', 250, /\btransports?\b|essence|carburant|gasoil|station|\btotal\b|\besso\b|\bshell\b|p[eé]age|parking|navigo|\bratp\b|\bsncf\b|\btrain\b|m[eé]tro|\btaxi|\bvtc\b|\bbolt\b|\buber\b|voiture|garage|\bvinci\b|\bprlv navigo/i],
+    ['sorties', 'Sorties et loisirs', 'Sorties', '🎬', 310, /cin[eé]ma|\bugc\b|path[eé]\b|concert|mus[eé]e|cultura|\bfnac\b|bowling|escape|th[eé][aâ]tre|\bloisir|\bparc\b|\bjeux?\b|\blivres?\b|librairie/i],
+    ['voyage', 'Voyages', 'Voyage', '✈️', 225, /airbnb|booking|h[oô]tel|\bvol\b|avion|vacances|week-?end|voyage|camping|g[iî]te|transavia|easyjet/i],
+    ['abos', 'Abonnements', 'Abos', '📺', 285, /netflix|spotify|disney|canal ?\+|prime video|youtube|deezer|icloud|abonnement|anthropic|openai/i],
+    ['sante', 'Santé', '', '💊', 185, /pharma|m[eé]decin|docteur|doctolib|dentiste|mutuelle|kin[eé]|sant[eé]\b/i],
+    ['bebe', 'Bébé', '', '👶', 350, /b[eé]b[eé]s?\b|\bbb\b|\bcouches\b|cr[eè]che|poussette|biberon|nounou/i],
+    ['cadeaux', 'Cadeaux', '', '🎁', 5, /cadeau|anniversaire|no[eë]l\b|fleur/i],
+    ['animaux', 'Animaux', '', '🐾', 80, /v[eé]t[eé]rinaire|croquette|zooplus|\bchat\b|\bchien\b|animal/i],
+    ['autre', 'Autre', '', '📦', null, null],
   ];
-  const CAT_NAME = Object.fromEntries(CATS.map(c => [c[0], c[1]]));
-  // Catégories qu'un couple partage en général : sert seulement à proposer, jamais à décider.
+  const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const mots = s => plain(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  let liste = [], parId = new Map();
+  // Les catégories du couple : une fiche peut modifier une catégorie d'origine (même identifiant) ou en ajouter une. "autre" reste la dernière.
+  function categories(fiches = []) {
+    const f = new Map(fiches.filter(x => x && x.id && x.name).map(x => [x.id, x]));
+    const une = (id, b, x) => {
+      const name = x?.name || b[1], cles = [...(Array.isArray(x?.mots) ? x.mots : []), ...(x && x.name !== b?.[1] ? [x.name] : [])].map(mots).filter(m => m.length > 1);
+      return { id, name, court: x && x.name !== b?.[1] ? x.name : b[2] || b[1], emoji: x?.emoji || b?.[3] || '🏷️', hue: Number.isFinite(x?.hue) ? x.hue : b ? b[4] : 200, budget: x?.budget > 0 ? x.budget : 0, mots: Array.isArray(x?.mots) ? x.mots : [], cles, off: !!x?.off && id !== 'autre', base: !!b, at: x?.at || 0, re: b?.[5] || null };
+    };
+    const base = BASE.map(b => une(b[0], b, f.get(b[0]))), plus = [...f.values()].filter(x => !BASE.some(b => b[0] === x.id)).map(x => une(x.id, null, x)).sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : 1));
+    liste = [...base.slice(0, -1), ...plus, base[base.length - 1]]; parId = new Map(liste.map(c => [c.id, c]));
+    return liste;
+  }
+  categories();
+  // Une catégorie supprimée retombe dans "autre"
+  const cat = id => parId.get(id) || parId.get('autre');
+  // Mots choisis par le couple : le plus long gagne. "sport" reconnaît "Sports 2000", pas "Transport".
+  function motCat(text) {
+    const t = ' ' + mots(text) + ' '; let id = '', long = 0;
+    for (const c of liste) if (!c.off) for (const m of c.cles) if (m.length > long && [m, m + 's', m + 'x'].some(x => t.includes(' ' + x + ' '))) { id = c.id; long = m.length; }
+    return id;
+  }
+  // Quelques noms contiennent un mot d'une autre catégorie : "Pharmacie du Parc", "SNCF Internet"
+  const SURS = [['sante', /pharmaci/i], ['transport', /\bsncf\b|\bratp\b|navigo/i]];
+  function guessCat(text) {
+    const s = String(text || ''), m = motCat(s); if (m) return m;
+    for (const [id, re] of SURS) if (re.test(s) && !cat(id).off) return id;
+    for (const c of liste) if (!c.off && c.re && c.re.test(s)) return c.id;
+    return 'autre';
+  }
+  // Ce qu'un couple partage en général : sert seulement à proposer, jamais à décider. Une catégorie que vous avez créée en fait partie.
   const SHARED = new Set(['courses', 'resto', 'logement', 'factures', 'maison', 'sorties', 'voyage', 'bebe', 'animaux']);
+  const commune = id => SHARED.has(id) || !cat(id).base;
 
   const other = p => (p === 'a' ? 'b' : 'a');
   const pad = n => String(n).padStart(2, '0');
@@ -35,12 +68,6 @@
   const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
   const lastDay = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 0).getDate(); };
   const validDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(toDate(s)) === s;
-
-  function guessCat(text) {
-    const s = String(text || '');
-    for (const [id, , re] of CATS) if (re && re.test(s)) return id;
-    return 'autre';
-  }
 
   // "1 234,50", "12€50", "12.5" -> centimes, ou null
   function toCents(v) {
@@ -107,15 +134,25 @@
       .sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : (y.at || 0) - (x.at || 0)));
   }
 
-  function monthStats(list, ym) {
-    const r = { ym, total: 0, paid: { a: 0, b: 0 }, share: { a: 0, b: 0 }, cats: {}, count: 0 };
+  // Dépenses d'une période, mois compris ; "jour" s'arrête au même jour dans chaque mois
+  function stats(list, de, a = de, jour = 31) {
+    const r = { de, a, total: 0, paid: { a: 0, b: 0 }, share: { a: 0, b: 0 }, cats: {}, count: 0 };
     for (const e of list) {
-      if (e.type !== 'depense' || ymOf(e.date) !== ym) continue;
-      const sa = shareA(e), c = r.cats[e.cat || 'autre'] || (r.cats[e.cat || 'autre'] = { total: 0, a: 0, b: 0, count: 0 });
-      r.count++; r.total += e.amount; r.paid[e.payer] += e.amount; r.share.a += sa; r.share.b += e.amount - sa;
-      c.total += e.amount; c[e.payer] += e.amount; c.count++;
+      if (e.type !== 'depense') continue;
+      const ym = ymOf(e.date); if (ym < de || ym > a || +e.date.slice(8) > jour) continue;
+      const sa = shareA(e), id = cat(e.cat).id, c = r.cats[id] || (r.cats[id] = { total: 0, count: 0 });
+      r.count++; r.total += e.amount; r.paid[e.payer] += e.amount; r.share.a += sa; r.share.b += e.amount - sa; c.total += e.amount; c.count++;
     }
     return r;
+  }
+  const debut = list => list.reduce((m, e) => (e.type === 'depense' && (!m || ymOf(e.date) < m) ? ymOf(e.date) : m), '');
+  // Ce que vous dépensez d'habitude : moyenne des six mois d'avant. Un mois en cours se compare à la même date, sinon il paraîtrait toujours calme.
+  function usual(list, ym, today) {
+    const jour = ym === ymOf(today) ? +today.slice(8) : 31, d = debut(list), avant = [];
+    for (let k = 1; k <= 6; k++) { const x = addMonths(ym, -k); if (d && x >= d) avant.push(stats(list, x, x, jour)); }
+    if (avant.filter(x => x.total).length < 3) return null;
+    const cats = {}; for (const x of avant) for (const id in x.cats) cats[id] = (cats[id] || 0) + x.cats[id].total / avant.length;
+    return { total: avant.reduce((n, x) => n + x.total, 0) / avant.length, cats, mois: avant.length, encours: jour < 31 };
   }
 
   const rx = s => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -177,7 +214,7 @@
 
     o.cat = guessCat(text);
     const label = s.replace(/\s+/g, ' ').replace(/^[\s,.;:+-]+|[\s,.;:+-]+$/g, '').replace(/^(?:de|du|des|d'|pour|à|a|au|chez|et)\s+/i, '').replace(/\s+(?:de|du|des|pour|à|au|chez|et|le)$/i, '');
-    o.label = label ? label[0].toUpperCase() + label.slice(1) : (o.cat !== 'autre' ? CAT_NAME[o.cat] : '');
+    o.label = label ? label[0].toUpperCase() + label.slice(1) : (o.cat !== 'autre' ? cat(o.cat).name : '');
     return o;
   }
 
@@ -197,7 +234,6 @@
     if (!s) s = String(raw || '').trim();
     return s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (m, p, c) => p + c.toUpperCase()).slice(0, 60);
   }
-  const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const ruleKey = label => plain(label).toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' ');
   function mapCategory(title, label) {
     const g = guessCat(label);
@@ -226,21 +262,45 @@
     const label = cleanLabel(raw);
     return { id: String(t.id), date: t.date, amount: Math.abs(amount), out: amount < 0, partner: toPartner, label, raw: raw.replace(/\d{4,}\*+\d+/g, '').trim().slice(0, 80), cat: mapCategory(t.category?.title, raw), labels: t.labels || [] };
   }
-  // Ce que l'app propose : une règle apprise d'abord, une supposition sinon
-  function suggest(item, rules) {
+  // La marque seule, quand elle suffit à reconnaître le magasin : "carrefour" vaut pour tous les Carrefour. Mêmes mots exclus en SQL (interne.marque).
+  const VAGUE = new Set('achat alimentation assurance auto banque boulangerie boucherie brasserie bureau burger centre chaussures cinema coiffeur electricite epicerie espace fleuriste garage grand hotel institut klarna librairie maison marche mairie paiement parking paypal pharmacie pizza pizzeria place presse prelevement relais restaurant retrait royal saint salon service services societe station stripe sumup super supermarche sushi tabac total virement zettle'.split(' '));
+  const marque = label => { const m = ruleKey(label).split(' ')[0]; return m.length >= 5 && !VAGUE.has(m) ? m : ''; };
+  // Règle d'une marque : "tout" vaut pour un mot court choisi à la main ("Lidl" pour tous les Lidl)
+  const regleMarque = (label, rules) => { const w = ruleKey(label).split(' ')[0], r = w && rules[w]; return r && (r.tout || marque(label)) ? r : null; };
+  const ruleFor = (label, rules) => rules[ruleKey(label)] || regleMarque(label, rules);
+  // Magasin "toujours en commun" : ses achats se rangent sans rien demander
+  function auto(label, rules) { const r = rules[ruleKey(label)], m = regleMarque(label, rules); return r ? r.do === 'share' && !!(r.auto ?? (m?.do === 'share' && m.auto)) : m?.do === 'share' && !!m.auto; }
+  // Ce que l'app propose : une règle apprise d'abord, une supposition sinon. "payees" : catégories où cette personne paie déjà une charge fixe.
+  function suggest(item, rules, payees = new Set()) {
     if (item.partner) return { do: 'pay', why: 'virement' };
-    const r = rules[ruleKey(item.label)];
+    const r = ruleFor(item.label, rules);
     if (r) return { ...r, why: 'règle' };
-    if (item.do) return { do: item.do, cat: item.cat, why: 'claude' };
+    const c = motCat(item.label) || item.cat;
+    if (payees.has(c)) return { do: 'perso', cat: c, why: 'charge' };
+    if (item.do) return { do: item.do, cat: c, why: 'claude' };
     // Un repas à moins de 20 € est en général un repas seul.
-    const solo = item.cat === 'resto' && item.amount < 2000;
-    return { do: SHARED.has(item.cat) && !solo ? 'share' : 'perso', cat: item.cat, why: 'habitude' };
+    const solo = c === 'resto' && item.amount < 2000;
+    return { do: commune(c) && !solo ? 'share' : 'perso', cat: c, why: 'habitude' };
   }
-  // Une dépense déjà saisie à la main ressemble-t-elle à cette ligne de banque ?
-  function twin(item, list) {
-    const days = d => toDate(d).getTime() / 864e5;
-    return list.find(e => !e.ps && e.amount === item.amount && Math.abs(days(e.date) - days(item.date)) <= 4
-      && (item.partner ? e.type === 'remboursement' : e.type === 'depense')) || null;
+  const payees = (rec, moi, today) => new Set(rec.filter(r => r.payer === moi && ['logement', 'factures', 'abos'].includes(r.cat) && !(r.to && r.to < ymOf(today))).map(r => r.cat));
+  const FADES = new Set('les des une pour avec charge appart sepa facture paris france client particulier'.split(' '));
+  const parlants = s => mots(s).split(' ').map(m => m.replace(/s$/, '')).filter(m => m.length > 2 && !/^\d/.test(m) && !FADES.has(m));
+  const memeNom = (x, y) => { const m = new Set(parlants(x)); return parlants(y).some(w => m.has(w)); };
+  // Cette ligne est-elle déjà dans les comptes ? "moi" : à qui est la banque. Un relevé PDF a des identifiants en "r…", PocketSmith en chiffres.
+  function twin(item, list, moi = 'a') {
+    const jours = d => toDate(d).getTime() / 864e5, pres = e => Math.abs(jours(e.date) - jours(item.date)) <= 4 && e.amount === item.amount, pdf = x => /^r/.test(x);
+    if (item.partner) {
+      const payer = item.out ? moi : other(moi); // le même virement peut déjà venir de la banque de l'autre
+      return list.find(e => e.type === 'remboursement' && e.payer === payer && pres(e) && (!e.ps || pdf(e.ps) !== pdf(item.id))) || null;
+    }
+    const l = list.filter(e => e.type === 'depense' && !e.ps && e.payer === moi);
+    return l.find(e => e.src !== 'fixe' && pres(e)) || l.find(e => e.src === 'fixe' && ymOf(e.date) === ymOf(item.date) && (e.amount === item.amount || memeNom(e.label, item.label))) || null;
+  }
+  // Les achats d'un même magasin se trient d'un seul geste
+  function groupes(items) {
+    const g = new Map();
+    for (const i of items) { const k = i.partner ? i.id : ruleKey(i.label) || i.id; if (!g.has(k)) g.set(k, []); g.get(k).push(i); }
+    return [...g].map(([k, l]) => ({ k, l }));
   }
 
   // Ticket : chaque article va à "a", "b" ou "c" (commun). Ce qui manque au total est commun.
@@ -254,9 +314,9 @@
     const q = v => { let s = String(v ?? ''); if (/^[=+@\-\t]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = "'" + s; return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const eur = c => (c / 100).toFixed(2).replace('.', ',');
     return '\ufeff' + [['Date', 'Type', 'Libellé', 'Catégorie', 'Montant', 'Payé par', 'Part ' + names.a, 'Part ' + names.b, 'Note', 'Espace'],
-      ...list.map(e => { const s = e.type === 'depense' ? shareA(e) : 0; return [e.date, e.type, e.label, CAT_NAME[e.cat] || '', eur(e.amount), names[e.payer], e.type === 'depense' ? eur(s) : '', e.type === 'depense' ? eur(e.amount - s) : '', e.note, space(e)]; })]
+      ...list.map(e => { const s = e.type === 'depense' ? shareA(e) : 0; return [e.date, e.type, e.label, cat(e.cat).name, eur(e.amount), names[e.payer], e.type === 'depense' ? eur(s) : '', e.type === 'depense' ? eur(e.amount - s) : '', e.note, space(e)]; })]
       .map(r => r.map(q).join(';')).join('\r\n');
   }
 
-  return { CATS, CAT_NAME, SHARED, other, iso, ymOf, toDate, addDays, addMonths, lastDay, validDate, guessCat, toCents, shareA, effectA, balance, spaceOf, balances, spaceFor, settlements, stepAmount, occurrences, ledger, monthStats, parseQuick, readPocketSmith, cleanLabel, ruleKey, mapCategory, fromPocketSmith, suggest, twin, ticketShareA, toCsv };
+  return { categories, cat, motCat, guessCat, commune, plain, other, iso, ymOf, toDate, addDays, addMonths, lastDay, validDate, toCents, shareA, effectA, balance, spaceOf, balances, spaceFor, settlements, stepAmount, occurrences, ledger, stats, debut, usual, parseQuick, readPocketSmith, cleanLabel, ruleKey, marque, ruleFor, auto, mapCategory, fromPocketSmith, suggest, payees, twin, groupes, ticketShareA, toCsv };
 });

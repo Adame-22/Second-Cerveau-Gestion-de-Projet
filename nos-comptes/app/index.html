@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
-<meta name="theme-color" content="#0f1713" media="(prefers-color-scheme:dark)">
+<meta name="theme-color" content="#151e19" media="(prefers-color-scheme:dark)">
 <title>Nos comptes</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icones/icone.svg" type="image/svg+xml">
@@ -19,12 +19,12 @@
   <h1><i class="duo"><i></i><i></i></i>Nos comptes</h1>
   <div id="esp" class="esp" role="group" aria-label="Espaces" hidden></div>
   <nav id="nav" aria-label="Vues">
-    <a href="#accueil" data-v="accueil"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Ajouter</span></a>
-    <a href="#depenses" data-v="depenses"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Dépenses</span></a>
-    <a href="#banque" data-v="banque" hidden><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5zM5 9v8M10 9v8M14 9v8M19 9v8M3 20h18"/></svg><span>Banque</span><b id="badge" hidden></b></a>
-    <a href="#bilan" data-v="bilan"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Bilan</span></a>
+    <a href="#accueil" data-v="accueil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Ajouter</span></a>
+    <a href="#depenses" data-v="depenses"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Dépenses</span></a>
+    <a href="#banque" data-v="banque"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 13h4.6l1.6 3h4.6l1.6-3h4.6M6 5h12l2.5 8v4.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5V13z"/></svg><span>À trier</span><b id="badge" hidden></b></a>
+    <a href="#bilan" data-v="bilan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Bilan</span></a>
   </nav>
-  <a href="#reglages" data-v="reglages" class="gear" aria-label="Réglages"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></a>
+  <a href="#reglages" data-v="reglages" class="gear" aria-label="Réglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></a>
 </header>
 
 <p id="notice" role="status" hidden></p>
@@ -67,52 +67,91 @@
     <div id="tuiles" class="tuiles" role="group" aria-label="Ajouter dans une catégorie"></div>
     <div id="pave" class="pave" role="group" aria-label="Pavé numérique"></div>
   </div>
-  <div class="suite"><h2>Dernières lignes</h2><div id="recent"></div></div>
+  <div class="suite bloc"><h3>Dernières lignes</h3><div id="recent"></div></div>
 </section>
 
-<section id="v-depenses" class="view wrap" hidden>
-  <h2>Toutes les dépenses</h2>
-  <div class="filters">
-    <input id="fs" type="search" placeholder="Chercher" aria-label="Chercher">
-    <select id="fc" aria-label="Catégorie"></select>
-    <select id="fp" aria-label="Payé par"></select>
+<section id="v-depenses" class="view page" hidden>
+  <h2 class="vh">Toutes les dépenses</h2>
+  <div class="bloc outils">
+    <input id="fs" type="search" placeholder="Chercher un nom, un montant" aria-label="Chercher">
+    <div class="filtres"><select id="fm" aria-label="Mois"></select><select id="fc" aria-label="Catégorie"></select><select id="fp" aria-label="Payé par"></select></div>
+    <div id="fres" hidden></div>
+    <p class="sub" id="flegende">En petit, ce que la ligne change pour toi.</p>
   </div>
   <div id="list"></div>
 </section>
 
-<section id="v-banque" class="view wrap" hidden>
-  <h2>À trier depuis ta banque</h2>
-  <p class="sub">Cette page n'est visible que par toi. Une ligne n'arrive dans les comptes à deux que si tu la marques « Commun ». Claude apporte les nouvelles chaque dimanche.</p>
-  <div class="filters"><label class="inl" for="since">Depuis le <input id="since" type="date"></label></div>
-  <div id="bank"></div>
-  <details id="rulesbox"><summary>Règles apprises</summary><div id="rules"></div></details>
+<section id="v-banque" class="view page" hidden>
+  <div class="bloc">
+    <h2>À trier</h2>
+    <p class="sub" id="btxt"></p>
+    <div id="relv" class="relv" hidden>
+      <label class="go fichier" id="pdfl"><input id="pdf" type="file" accept="application/pdf,.pdf" multiple><span id="pdfb">Ajouter un relevé PDF</span></label>
+      <div id="pdfr" class="relv" role="status"></div>
+    </div>
+    <button type="button" class="row" data-do="toujours"><span class="ic">⭐</span><span><span class="l">Toujours en commun</span><small id="toujt"></small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <div id="bank" class="pile"></div>
+  <div class="bloc">
+    <label class="inl" for="since">Trier les achats depuis le<input id="since" type="date"></label>
+    <details id="rulesbox"><summary>Ce que l'appli a retenu<i class="ch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></i></summary><div id="rules"></div></details>
+  </div>
 </section>
 
-<section id="v-bilan" class="view wrap" hidden>
-  <div class="mon"><button class="ghost sq" data-do="month" data-n="-1" aria-label="Mois précédent">‹</button><h2 id="mname"></h2><button class="ghost sq" data-do="month" data-n="1" aria-label="Mois suivant">›</button></div>
-  <div id="stats"></div>
-  <div class="hrow"><h2>Vos espaces</h2><button class="ghost" data-do="proj">Nouvel espace</button></div>
-  <div id="projs"></div>
+<section id="v-bilan" class="view page" hidden>
+  <div class="bloc" id="b-tete">
+    <div class="choix" role="group" aria-label="Période"><button type="button" data-do="duree" data-v="mois" aria-pressed="true">Mois</button><button type="button" data-do="duree" data-v="an" aria-pressed="false">Année</button></div>
+    <div class="mon"><button type="button" class="ghost sq" id="mprev" data-do="month" data-n="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="mname"></h2><button type="button" class="ghost sq" id="mnext" data-do="month" data-n="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <div id="b-somme"></div>
+  </div>
+  <div class="cols">
+    <section class="bloc" id="b-cats"></section>
+    <section class="bloc" id="b-esp"></section>
+    <section class="bloc" id="b-qui"></section>
+  </div>
+  <div class="bloc" id="b-tab"></div>
 </section>
 
-<section id="v-reglages" class="view wrap" hidden>
-  <div class="hrow"><h2>Charges fixes</h2><button class="ghost" data-do="new-rec">Ajouter</button></div>
-  <p class="sub">Loyer, internet, abonnements : elles s'ajoutent toutes seules chaque mois.</p>
-  <div id="recs"></div>
-  <h2>Vous deux</h2>
-  <form id="couple" class="grid2">
+<section id="v-reglages" class="view page fine" hidden>
+  <div class="bloc"><h2>Réglages</h2><div id="liens"></div></div>
+  <div class="bloc">
+    <h3>Vos comptes</h3>
+    <div class="setrow" id="invrow" hidden><div><b id="invt"></b><p class="sub" id="invs"></p></div><button type="button" class="ghost" data-do="invite" id="invb"></button></div>
+    <div class="setrow"><div><b>Solde de départ</b><p id="startt" class="sub"></p></div><button type="button" class="ghost" data-do="start">Modifier</button></div>
+    <div class="setrow"><div><b>Tout récupérer</b><p class="sub">Toutes les lignes dans un tableau, pour Excel ou Sheets.</p></div><button class="ghost" id="csv" type="button">Exporter</button></div>
+  </div>
+  <div class="bloc">
+    <h3>Cet appareil</h3>
+    <div class="setrow" id="instrow" hidden><div><b>Installer l'appli</b><p id="instt" class="sub"></p></div><button class="ghost" id="instb" type="button" hidden>Installer</button></div>
+    <div class="setrow" id="notifrow"><div><b>Notifications</b><p id="notift" class="sub"></p></div><label class="sw" id="notifsw"><input type="checkbox" id="notif" aria-label="Notifications"><span></span></label></div>
+    <div class="setrow"><div><b>Ton compte</b><p id="compte" class="sub"></p></div><button class="ghost" id="sortir" type="button">Se déconnecter</button></div>
+  </div>
+</section>
+
+<section id="v-categories" class="view page fine" hidden>
+  <div class="bloc titre"><a class="retour" href="#reglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Réglages</a><h2>Catégories</h2><p class="sub">Touche une catégorie pour changer son nom, son symbole ou sa couleur, et lui donner un budget par mois.</p></div>
+  <div id="cats" class="pile"></div>
+</section>
+
+<section id="v-charges" class="view page fine" hidden>
+  <div class="bloc titre"><a class="retour" href="#reglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Réglages</a><h2>Charges fixes</h2><p class="sub">Loyer, internet, abonnements : elles s'ajoutent toutes seules à la bonne date.</p></div>
+  <div class="bloc"><div class="hrow"><p id="rect"></p><button type="button" class="go" data-do="new-rec">Ajouter</button></div><div id="recs"></div></div>
+</section>
+
+<section id="v-espaces" class="view page fine" hidden>
+  <div class="bloc titre"><a class="retour" href="#reglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Réglages</a><h2>Espaces</h2><p class="sub">Chaque espace a son solde et ses remboursements. Une catégorie peut s'y ranger d'office.</p></div>
+  <div class="bloc"><div id="esps"></div><button type="button" class="go large" data-do="proj">Nouvel espace</button></div>
+</section>
+
+<section id="v-couple" class="view page fine" hidden>
+  <div class="bloc titre"><a class="retour" href="#reglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Réglages</a><h2>Vous deux</h2></div>
+  <div class="bloc"><form id="fcouple" class="grid2">
     <label for="na">Ton prénom<input id="na" maxlength="24" required></label>
     <label for="nb">Son prénom<input id="nb" maxlength="24" required></label>
     <label for="pct" class="full"><span id="pctt"></span><input id="pct" type="range" min="0" max="100" step="1"></label>
+    <p class="sub full">Ce partage s'applique aux prochaines dépenses. Celles déjà notées ne changent pas.</p>
     <button class="go full" type="submit">Enregistrer</button>
-  </form>
-  <div class="setrow" id="invrow" hidden><div><b id="invt"></b><p class="sub" id="invs"></p></div><button class="ghost" data-do="invite" id="invb"></button></div>
-  <div class="setrow"><div><b>Solde de départ</b><p id="startt" class="sub"></p></div><button class="ghost" data-do="start">Modifier</button></div>
-  <div class="setrow"><div><b>Tout récupérer</b><p class="sub">Toutes les lignes dans un tableau, pour Excel ou Sheets.</p></div><button class="ghost" id="csv" type="button">Exporter</button></div>
-  <h2>Cet appareil</h2>
-  <div class="setrow" id="instrow" hidden><div><b>Installer l'appli</b><p id="instt" class="sub"></p></div><button class="ghost" id="instb" type="button" hidden>Installer</button></div>
-  <div class="setrow" id="notifrow"><div><b>Notifications</b><p id="notift" class="sub"></p></div><label class="sw" id="notifsw"><input type="checkbox" id="notif" aria-label="Notifications"><span></span></label></div>
-  <div class="setrow"><div><b>Ton compte</b><p id="compte" class="sub"></p></div><button class="ghost" id="sortir" type="button">Se déconnecter</button></div>
+  </form></div>
 </section>
 
 <section id="v-debut" class="view wrap" hidden>
@@ -131,6 +170,14 @@
 <script src="config.js"></script>
 <script src="base.js"></script>
 <script src="logic.js"></script>
+<script src="releve.js"></script>
+<script src="outils.js"></script>
+<script src="saisie.js"></script>
+<script src="liste.js"></script>
+<script src="tri.js"></script>
+<script src="bilan.js"></script>
+<script src="reglages.js"></script>
+<script src="fiches.js"></script>
 <script src="app.js"></script>
 <script src="entree.js"></script>
 </body>
