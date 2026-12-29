@@ -45,7 +45,7 @@ const App = (() => {
   const teinte = k => (HUE[k] === undefined ? '' : ` style="--t:light-dark(oklch(95.5% .042 ${HUE[k]}),oklch(31% .045 ${HUE[k]}))"`);
   const lettre = p => { const x = name(p), y = name(L.other(p)); return (x[0].toUpperCase() === y[0].toUpperCase() ? x.slice(0, 2) : x[0].toUpperCase()); };
   const icon = (k, p) => `<span class="ic"${teinte(k)}>${EMO[k] || EMO.autre}<i class="${p}" aria-hidden="true">${esc(lettre(p))}</i></span>`;
-  const espEmo = id => { const p = S.proj.find(x => x.id === id); if (!p) return '🧺'; const g = L.guessCat(p.name); return EMO[g !== 'autre' ? g : p.cats?.[0] || 'autre']; };
+  const espEmo = id => { const p = S.proj.find(x => x.id === id); if (!p) return '🧺'; const g = L.guessCat(p.name); return EMO[g !== 'autre' ? g : p.cats?.[0] || (S.exp.some(e => e.project === id && e.cat === 'voyage' && !e.deleted) ? 'voyage' : 'autre')]; };
 
   let toastT;
   function toast(msg, undo) {
@@ -289,7 +289,7 @@ const App = (() => {
     const leg = `<div class="leg"><span><i></i>payé par ${esc(name('a'))}</span><span><i class="b"></i>payé par ${esc(name('b'))}</span></div>`;
     const seg = (c, dim) => ['a', 'b'].filter(p => c[p] > 0).map(p => `<i class="${p === 'b' ? 'b' : ''}" style="${dim}:${(c[p] / (dim === 'width' ? cm : max) * 100).toFixed(2)}%"></i>`).join('');
     const prev = months[4].total, diff = m.total - prev;
-    paint($('stats'), `<div class="figs"><div><b>${eur(m.total)}</b>dépensés à deux${prev ? `, ${eur0(Math.abs(diff))} de ${diff > 0 ? 'plus' : 'moins'} que le mois d'avant` : ''}</div><div><b>${eur(m.share[S.me])}</b>pour ta part</div><div><b>${eur(m.paid[S.me])}</b>que tu as avancés</div></div>
+    paint($('stats'), `<div class="figs"><div><b>${eur(m.total)}</b>dépensés${prev ? `, ${eur0(Math.abs(diff))} de ${diff > 0 ? 'plus' : 'moins'} que le mois d'avant` : ''}</div><div><b>${eur(m.share[S.me])}</b>pour ta part</div><div><b>${eur(m.paid[S.me])}</b>que tu as avancés</div></div>
       <div class="cols"><div><h3>Par catégorie</h3>${cats.length ? leg + cats.map(([k, c]) => `<div class="bar" title="${esc(`${name('a')} ${eur(c.a)}, ${name('b')} ${eur(c.b)}`)}"><span>${EMO[k] || EMO.autre} ${esc(L.CAT_NAME[k] || k)}</span><em>${eur(c.total)}</em><div class="t">${seg(c, 'width')}</div></div>`).join('') : '<p class="empty">Aucune dépense ce mois-ci.</p>'}</div>
       <div><h3>Six derniers mois</h3><div class="trend">${months.map(x => `<button type="button" data-do="pick" data-ym="${x.ym}" aria-pressed="${x.ym === ym}" aria-label="${esc(monthName(x.ym) + ' : ' + eur(x.total))}"><span>${x.total ? eur0(x.total) : ''}</span><span class="k">${seg(x.paid, 'height')}</span><span>${esc(SM.format(L.toDate(x.ym + '-01')))}</span></button>`).join('')}</div>
       <details><summary>Voir en tableau</summary><table><thead><tr><th>Mois</th><th>${esc(name('a'))}</th><th>${esc(name('b'))}</th><th>Total</th></tr></thead><tbody>${months.map(x => `<tr><td>${esc(monthName(x.ym))}</td><td>${eur(x.paid.a)}</td><td>${eur(x.paid.b)}</td><td>${eur(x.total)}</td></tr>`).join('')}</tbody></table></details></div></div>`);
