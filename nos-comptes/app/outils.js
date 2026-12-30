@@ -7,7 +7,7 @@ const S = {
   cfg: null, exp: [], rec: [], proj: [], cat: [], got: {}, me: 'a', banque: false, // banque : lignes apportées par Claude (a) ; sinon par relevé PDF (b)
   prefs: {}, rules: {}, seen: {}, inbox: [],
   view: 'accueil', month: null, fin: null, an: false, part: false, esp: null, fs: '', fm: '', fc: '', fp: '', max: 200,
-  tuiles: {}, pay: null, pour: 'pct', autre: new Set(), revoir: new Set(), catTri: {}, cartes: false, total: 0, tard: [], ouvert: new Set(), draft: null, tx: null, retour: null, lien: null,
+  tuiles: {}, pay: null, pour: 'pct', autre: new Set(), revoir: new Set(), catTri: {}, lot: false, total: 0, tard: [], ouvert: new Set(), draft: null, tx: null, retour: null, lien: null,
 };
 const ACT = {}, FICHES = {}; // actions des boutons (data-do) et fenêtres de saisie, remplies par chaque écran
 let db;

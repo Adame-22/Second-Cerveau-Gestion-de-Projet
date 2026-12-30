@@ -1,4 +1,4 @@
-// Trier : ce qui est déjà connu se valide d'un bouton, le reste passe carte par carte, un magasin à la fois.
+// Trier : une carte par magasin, à glisser. Ce qui est déjà connu attend dans une liste, validée d'un bouton.
 // Ceux de "a" sont apportés chaque matin par Claude ; ceux de "b" viennent d'un relevé PDF, lu sur son téléphone.
 'use strict';
 
@@ -66,15 +66,16 @@ function vBanque() {
   const carte = (l, dessous) => {
     const i = l[0], p = prop.get(i.id), nom = i.show || i.label;
     const haut = dessous || i.partner ? '' : `<select data-cat="${ids(l)}" aria-label="Catégorie">${categories().filter(c => !c.off || c.id === p.cat).map(c => opt(c.id, c.name, p.cat)).join('')}</select>`;
-    return `<article class="carte ${dessous ? 'dessous' : p.do}"${dessous ? ' aria-hidden="true"' : ` id="carte" data-do2="${p.do}"`}><div class="haut">${icone(i.partner ? 'pay' : p.cat)}${haut}</div><div><p class="gros">${eur(somme(l))}</p><p class="nomc">${esc(nom)}</p><small>${esc(infos(l, p))}</small>${dessous ? '' : `<p class="liens2"><button type="button" class="detail" data-do="b-edit" data-id="${ids(l)}">Modifier</button>${tard(l)}</p>`}</div></article>`;
+    return `<article class="carte ${dessous ? 'dessous' : p.do + (S.total === items.length && !S.tard.length ? ' indice' : '')}"${dessous ? ' aria-hidden="true"' : ` id="carte" data-do2="${p.do}"`}><div class="haut">${icone(i.partner ? 'pay' : p.cat)}${haut}</div><div><p class="gros">${eur(somme(l))}</p><p class="nomc">${esc(nom)}</p><small>${esc(infos(l, p))}</small>${dessous ? '' : `<p class="liens2"><button type="button" class="detail" data-do="b-edit" data-id="${ids(l)}">Modifier</button>${tard(l)}</p>`}</div></article>`;
   };
   const pile = () => { const l = file[0].l, pay = l[0].partner; return `<div class="paquet">${file[1] && !file[1].e ? carte(file[1].l, true) : ''}${carte(l)}</div><div class="deux"><button type="button" class="non" data-do="b-perso" data-id="${ids(l)}">${CHEVRON.g}Perso</button><button type="button" class="oui" data-do="${pay ? 'b-pay' : 'b-share'}" data-id="${ids(l)}">${pay ? 'Rembourse' : 'À deux'}${CHEVRON.d}</button></div>`; };
   const lot = () => {
     const bloc = (t, l) => (l.length ? `<section><div class="hrow"><h3>${t}</h3><b class="tot">${eur0(somme(l))}</b></div>${L.groupes(l).map(({ l }) => { const i = l[0], p = prop.get(i.id), nom = i.show || i.label; return `<div class="tri"><button type="button" class="fiche" data-do="b-edit" data-id="${ids(l)}">${icone(i.partner ? 'pay' : p.cat)}<span><span class="l">${esc(nom)}</span><small><b>${eur(somme(l))}</b> ${esc(infos(l, p))}</small></span></button><button type="button" class="ghost" data-do="b-revoir" data-id="${ids(l)}" aria-label="Revoir ${esc(nom)}">Revoir</button></div>`; }).join('')}</section>` : '');
-    return `<h2>${surs.length > 1 ? surs.length + ' que je connais déjà' : 'Un que je connais déjà'}</h2>${bloc('À deux', surs.filter(i => prop.get(i.id).do !== 'perso'))}${bloc('Perso', surs.filter(i => prop.get(i.id).do === 'perso'))}<button type="button" class="go large valider" data-do="b-surs" data-id="${ids(surs)}">C'est bon${surs.length > 1 ? ` pour les ${surs.length}` : ''}</button>`;
+    return `${file.length ? `<button type="button" class="ghost retourc" data-do="b-lot">${CHEVRON.g}Les cartes</button>` : ''}<h2>${surs.length > 1 ? surs.length + ' que je connais déjà' : 'Un que je connais déjà'}</h2>${bloc('À deux', surs.filter(i => prop.get(i.id).do !== 'perso'))}${bloc('Perso', surs.filter(i => prop.get(i.id).do === 'perso'))}<button type="button" class="go large valider" data-do="b-surs" data-id="${ids(surs)}">C'est bon${surs.length > 1 ? ` pour les ${surs.length}` : ''}</button>`;
   };
-  // Le lot connu d'abord. Une fois les cartes commencées, il attend la fin : l'écran ne change pas de forme au milieu.
-  paint($('bank'), !pret ? '' : surs.length && (!S.cartes || !file.length) ? lot() : file[0]?.e ? doublon(file[0]) : file.length ? pile()
+  // Les cartes d'abord. La liste connue s'ouvre du bouton au-dessus, ou d'elle-même quand il n'y a plus de carte.
+  const enTete = surs.length ? `<button type="button" class="connus" data-do="b-lot"><b class="nb">${surs.length}</b><span>Déjà connus</span>${CHEVRON.d}</button>` : '';
+  paint($('bank'), !pret ? '' : surs.length && (S.lot || !file.length) ? lot() : file[0]?.e ? enTete + doublon(file[0]) : file.length ? enTete + pile()
     : neuf ? '' : `<div class="fini"><h2>Tout est trié</h2><p>${esc(doit(n))}</p>${n ? `<p class="gros">${grand(n)}</p>` : ''}<button type="button" class="go large" data-do="go" data-v="accueil">Retour à l'accueil</button></div>`);
 
   const tj = magasins().filter(m => m.auto).map(m => m.nom), rs = Object.entries(S.rules).sort((x, y) => (x[0] < y[0] ? -1 : 1));
@@ -95,7 +96,6 @@ async function classer(i, p) {
 }
 const ruleOf = (p, avant) => (p.do === 'perso' ? { do: 'perso', label: p.label } : { do: 'share', cat: p.cat, label: p.label, split: p.split === 'amt' ? 'pct' : p.split || 'pct', ...(p.split === 'pct' && p.pctA !== pctDef() ? { pctA: p.pctA } : {}), ...(p.project !== L.spaceFor(p.cat, S.proj) ? { project: p.project || '' } : {}), ...(avant?.do === 'share' && avant.auto !== undefined ? { auto: avant.auto } : {}) });
 async function trier(pairs, msg, { apprendre = true, defaire = null } = {}) {
-  if (S.view === 'banque' && $('carte')) S.cartes = true; // une règle apprise en route ne ramène pas le lot connu au milieu des cartes
   const faits = [];
   for (const [i, p] of pairs) { const r = await classer(i, p); if (r) faits.push([i, r]); }
   if (!faits.length) return draw();
@@ -220,12 +220,13 @@ Object.assign(ACT, {
     });
   },
   'b-other': b => { S.autre.add(b.dataset.id); draw(); },
-  'b-tard': b => { S.cartes = true; S.tard = [...S.tard.filter(x => x !== b.dataset.id), b.dataset.id]; draw(); },
+  'b-lot': () => { S.lot = !S.lot; scrollTo(0, 0); draw(); },
+  'b-tard': b => { S.tard = [...S.tard.filter(x => x !== b.dataset.id), b.dataset.id]; draw(); },
   'b-revoir': b => { for (const id of b.dataset.id.split(' ')) S.revoir.add(id); draw(); },
   // Le bouton porte les lignes qu'il affichait : rien d'arrivé entre-temps n'est validé sans avoir été vu
   'b-surs': async b => {
-    const l = choisis(b).map(i => [i, proposal(i)]); if (!l.length || b.disabled) return; b.disabled = true; S.cartes = true;
-    const deux = l.filter(x => x[1].do !== 'perso').length; await trier(l, `${pl(l.length, 'rangé')}${deux && deux < l.length ? `, dont ${deux} à deux` : ''}`, { apprendre: false, defaire: () => { S.cartes = false; draw(); } }); b.disabled = false; scrollTo(0, 0);
+    const l = choisis(b).map(i => [i, proposal(i)]); if (!l.length || b.disabled) return; b.disabled = true; S.lot = false;
+    const deux = l.filter(x => x[1].do !== 'perso').length; await trier(l, `${pl(l.length, 'rangé')}${deux && deux < l.length ? `, dont ${deux} à deux` : ''}`, { apprendre: false, defaire: () => { S.lot = true; draw(); } }); b.disabled = false; scrollTo(0, 0);
   },
   'rule-del': b => { const avant = S.rules, { [b.dataset.k]: _, ...reste } = S.rules; saveRules(reste).then(ok => ok && toast('Oublié', () => saveRules(avant))); },
   toujours: () => sheet('toujours', { l: magasins() }),
@@ -236,14 +237,14 @@ $('pdf').onchange = async () => { const l = [...$('pdf').files]; $('pdf').value 
 
 // ---- glisser : à droite à deux, à gauche perso ----
 {
-  let el = null, x0 = 0, dx = 0;
+  let el = null, x0 = 0, dx = 0, t0 = 0;
   const bank = $('bank'), choix = d => document.querySelector(`#bank .deux ${d > 0 ? '.oui' : '.non'}`);
-  bank.addEventListener('pointerdown', ev => { const c = ev.target.closest('#carte'); if (!c || enVol || ev.button || ev.target.closest('select,button')) return; el = c; x0 = ev.clientX; dx = 0; c.setPointerCapture(ev.pointerId); });
+  bank.addEventListener('pointerdown', ev => { const c = ev.target.closest('#carte'); if (!c || enVol || ev.button || ev.target.closest('select,button')) return; el = c; x0 = ev.clientX; dx = 0; t0 = ev.timeStamp; c.classList.remove('indice'); c.setPointerCapture(ev.pointerId); });
   bank.addEventListener('pointermove', ev => {
     if (!el) return; dx = ev.clientX - x0; el.style.transform = `translateX(${dx}px) rotate(${dx / 26}deg)`;
     const loin = Math.abs(dx) > 40, k = !loin ? el.dataset.do2 : dx < 0 ? 'perso' : 'share'; el.classList.remove('share', 'pay', 'perso'); el.classList.add(k);
   });
-  const lacher = ev => { if (!el) return; const c = el; el = null; if (ev.type === 'pointerup' && Math.abs(dx) > 85 && c.isConnected) choix(dx)?.click(); else reposer(c); };
+  const lacher = ev => { if (!el) return; const c = el; el = null; if (ev.type === 'pointerup' && (Math.abs(dx) > 70 || Math.abs(dx) > 28 && Math.abs(dx) / (ev.timeStamp - t0) > .4) && c.isConnected) choix(dx)?.click(); else reposer(c); };
   bank.addEventListener('pointerup', lacher); bank.addEventListener('pointercancel', lacher);
   bank.addEventListener('change', ev => { const s = ev.target.closest('[data-cat]'); if (s) { for (const id of s.dataset.cat.split(' ')) S.catTri[id] = s.value; draw(); } });
   document.addEventListener('keydown', ev => { if (S.view === 'banque' && $('carte') && !$('dlg').open && document.activeElement?.tagName !== 'SELECT' && document.activeElement?.tagName !== 'INPUT' && /^Arrow(Left|Right)$/.test(ev.key)) choix(ev.key === 'ArrowRight' ? 1 : -1)?.click(); });

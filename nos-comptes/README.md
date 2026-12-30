@@ -6,7 +6,7 @@ Partage de dépenses à deux, dans l'esprit de Tricount. Appli web installable (
 - catégories à créer, renommer, colorer ou masquer, avec un budget par mois et des mots reconnus tout seuls ;
 - plusieurs espaces (appart, voyage…), chacun avec son solde et ses remboursements ;
 - solde en temps réel sur les deux téléphones, remboursements, charges fixes ;
-- tri carte par carte : à droite à deux, à gauche perso ; les magasins déjà connus se valident d'un bouton ;
+- tri carte par carte : à droite à deux, à gauche perso ; les magasins déjà connus attendent dans une liste, validée d'un bouton ;
 - stats du mois ou de douze mois, à deux ou « ma part », comparées à d'habitude ; un mois où l'un des deux n'a pas noté ses achats est marqué incomplet et n'est comparé à rien ;
 - marche hors ligne : ce qui est saisi part au retour du réseau ;
 - notification quand l'autre ajoute une ligne ;

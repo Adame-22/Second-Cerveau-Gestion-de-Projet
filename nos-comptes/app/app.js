@@ -32,8 +32,8 @@ document.addEventListener('click', ev => {
   if (ev.target === $('dlg')) closeSheet();
 });
 function route() { const v = location.hash.slice(1); S.view = VUES.includes(v) ? v : 'accueil'; window.scrollTo(0, 0); entrer(); poser(); draw(); }
-// L'accueil montre toujours l'ensemble ; le tri repart de ce qui est déjà connu
-function entrer() { if (S.view === 'accueil') S.esp = null; if (S.view === 'banque') { S.cartes = false; S.total = 0; S.tard = []; } }
+// L'accueil montre toujours l'ensemble ; le tri repart des cartes
+function entrer() { if (S.view === 'accueil') S.esp = null; if (S.view === 'banque') { S.lot = false; S.total = 0; S.tard = []; } }
 addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
 
